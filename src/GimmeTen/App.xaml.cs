@@ -29,6 +29,20 @@ public partial class App : Application
             window.Show();
             return;
         }
+        if (options.Demo)
+        {
+            var plan = new BreakPlan(3, 2, settings.Current.ShowCamera && options.NoCamera == null, () => HeadSources.Create(options.NoCamera, settings.Current.Camera)) { MaxSeconds = 90, Hang = options.Hang };
+            var delay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            delay.Tick += (_, _) =>
+            {
+                delay.Stop();
+                var run = new BreakController(plan, sounds);
+                run.Ended += async _ => { await run.CameraOff; Shutdown(); };
+                run.Start();
+            };
+            delay.Start();
+            return;
+        }
         Shutdown();
     }
 }

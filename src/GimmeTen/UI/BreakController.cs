@@ -1,0 +1,241 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+using GimmeTen.Camera;
+using GimmeTen.Services;
+
+namespace GimmeTen.UI;
+
+/// <summary>What a break needs to know beforehand.</summary>
+internal sealed record BreakPlan(int Squats, int DoneToday, bool ShowCamera, Func<IHeadSource> Camera)
+{
+    public double MaxSeconds { get; init; } = BreakSession.MaxSeconds;
+    /// <summary>For trying out the watchdog: stop responding after a few seconds.</summary>
+    public bool Hang { get; init; }
+}
+
+/// <param name="Camera">Id of the camera that saw it, empty without one.</param>
+internal sealed record BreakResult(BreakOutcome Outcome, int Squats, string Camera);
+
+/// <summary>
+/// Runs one break: covers every screen, turns the camera on, takes the keyboard, and undoes all of it again however the
+/// break ends.
+/// </summary>
+internal sealed class BreakController
+{
+    private const double HangSeconds = 10;
+
+    private static readonly Watchdog Dog = new(HangSeconds, BreakSession.MaxSeconds + 30, reason =>
+    {
+        Log.Write("Watchdog: " + reason + ". Closing the app.");
+        Process.GetCurrentProcess().Kill();
+    });
+
+    private readonly BreakPlan _plan;
+    private readonly Sounds _sounds;
+    private readonly BreakSession _session;
+    private readonly IHeadSource _camera;
+    private readonly HoldToSkip _skip = new();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly List<CoverWindow> _covers = [];
+    private readonly List<CountView> _counts = [];
+    private readonly IntPtr _before;
+    private BreakView _view = null!;
+    private CameraPicture? _picture;
+    private Task _cameraOff = Task.CompletedTask;
+    private double _last, _nextFocus;
+    private bool _focused, _cameraReleased, _uncovered, _ended;
+
+    public BreakController(BreakPlan plan, Sounds sounds)
+    {
+        (_plan, _sounds) = (plan, sounds);
+        _session = new BreakSession(plan.Squats, plan.MaxSeconds);
+        _camera = plan.Camera();
+        _before = NativeMethods.GetForegroundWindow();
+        _session.BecameReady += sounds.Ready;
+        _session.Counted += n => { if (n < _session.Target) sounds.Count(n, _session.Target); };
+        _session.Finished += OnFinished;
+    }
+
+    /// <summary>The cover is gone, the camera is off or about to be.</summary>
+    public event Action<BreakResult>? Ended;
+
+    /// <summary>Completes when the camera is really off.</summary>
+    public Task CameraOff => _cameraOff;
+
+    public void Start()
+    {
+        Log.Write($"Break: {_plan.Squats} squats");
+        Dog.Arm();
+        NativeMethods.KeepScreenOn(true);
+        CoverScreens();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnScreensChanged;
+        CompositionTarget.Rendering += OnRendering;
+        _timer.Tick += (_, _) => Frame(); // keeps going when nothing is being drawn
+        _timer.Start();
+        _ = StartCameraAsync();
+    }
+
+    /// <summary>The computer is being locked, put to sleep or shut down.</summary>
+    public void Interrupt()
+    {
+        _session.Interrupt();
+        foreach (var cover in _covers) cover.CloseNow();
+        Finish();
+    }
+
+    // ---- camera --------------------------------------------------------------------------------------------------
+
+    private async Task StartCameraAsync()
+    {
+        var ui = Dispatcher.CurrentDispatcher;
+        _camera.Sampled += s => ui.BeginInvoke(() => { _session.See(s); if (_session.NeedsCamera) _view.Show(s); });
+        _camera.Failed += p => ui.BeginInvoke(() => _session.CameraFailed(p));
+        _camera.PictureReady += p =>
+        {
+            // Pictures that come while the last one still waits for the screen are skipped.
+            if (Interlocked.Exchange(ref _picture, p) == null)
+                ui.BeginInvoke(DispatcherPriority.Render, () => { if (Interlocked.Exchange(ref _picture, null) is { } last) _view.Show(last); });
+        };
+        try { await _camera.StartAsync(); }
+        catch (CameraException ex) { _session.CameraFailed(ex.Problem); }
+        catch (Exception ex)
+        {
+            Log.Write("Camera: " + ex);
+            _session.CameraFailed(CameraProblem.Failed);
+        }
+    }
+
+    private void ReleaseCamera()
+    {
+        if (_cameraReleased) return;
+        _cameraReleased = true;
+        _cameraOff = Task.Run(async () =>
+        {
+            try { await _camera.DisposeAsync(); }
+            catch (Exception ex) { Log.Write("Turning the camera off: " + ex.Message); }
+        });
+    }
+
+    // ---- covers --------------------------------------------------------------------------------------------------
+
+    private void CoverScreens()
+    {
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        bool animations = SystemParameters.ClientAreaAnimation;
+        foreach (var screen in screens.OrderBy(s => s.Primary ? 0 : 1))
+        {
+            FrameworkElement view;
+            if (screen.Primary || _covers.Count == 0)
+            {
+                view = _view = new BreakView(_session, _plan.DoneToday, _plan.ShowCamera);
+                _view.CountdownWanted += _session.UseCountdown;
+                _view.CameraSettingsWanted += OpenCameraSettings;
+            }
+            else
+            {
+                var count = new CountView();
+                _counts.Add(count);
+                view = count;
+            }
+            var b = screen.Bounds;
+            // It starts out above its screen. If there is another screen up there, it would slide across that one.
+            var above = new System.Drawing.Rectangle(b.X, b.Y - b.Height, b.Width, b.Height);
+            bool slides = animations && !screens.Any(s => s.Bounds.IntersectsWith(above));
+            var cover = new CoverWindow(new Int32Rect(b.X, b.Y, b.Width, b.Height), view, slides);
+            _covers.Add(cover);
+            cover.ComeDown();
+        }
+        _focused = false;
+    }
+
+    /// <summary>A screen was plugged in, taken away or changed its size in the middle of a break.</summary>
+    private void OnScreensChanged(object? sender, EventArgs e) => _covers[0].Dispatcher.BeginInvoke(() =>
+    {
+        if (_ended || _session.Phase == BreakPhase.Over) return;
+        Log.Write("Screens changed, covering them again");
+        var old = _covers.ToArray();
+        _covers.Clear();
+        _counts.Clear();
+        CoverScreens();
+        foreach (var cover in old) cover.CloseNow();
+    });
+
+    private void OnRendering(object? sender, EventArgs e) => Frame();
+
+    private void Frame()
+    {
+        if (_ended) return;
+        double now = _clock.Elapsed.TotalSeconds, dt = now - _last;
+        if (dt < 0.001) return;
+        _last = now;
+        Dog.Beat();
+        if (_plan.Hang && now > 5) Thread.Sleep(Timeout.Infinite);
+
+        if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
+        _session.Tick(now);
+        _view.Refresh(dt, _skip.Progress);
+        foreach (var count in _counts) count.Refresh(_session);
+
+        if (_session.Phase == BreakPhase.Over) Uncover();
+        else if (!_focused && now >= _nextFocus) TakeKeyboard(now);
+        foreach (var cover in _covers) cover.Step(Math.Min(dt, 1.0 / 30), stay: !_uncovered); // a slow frame must not make it jump
+        if (_covers.All(c => c.Gone)) Finish();
+    }
+
+    /// <summary>
+    /// Whatever is being typed must not go on into the app underneath. Only until it works once: who then switches away
+    /// on purpose may do so.
+    /// </summary>
+    private void TakeKeyboard(double now)
+    {
+        _focused = NativeMethods.TakeForeground(_covers[0].Handle);
+        if (_focused)
+        {
+            _covers[0].Focus();
+            Log.Write($"Keyboard taken after {now:0.00} s");
+        }
+        else _nextFocus = now + (now < 2 ? 0.05 : 1);
+    }
+
+    // ---- the end -------------------------------------------------------------------------------------------------
+
+    private void OnFinished(BreakOutcome outcome)
+    {
+        Log.Write($"Break ended: {outcome}, {_session.Count} squats");
+        ReleaseCamera();
+        if (outcome is BreakOutcome.Completed or BreakOutcome.OnHonor) _sounds.Done();
+    }
+
+    private void Uncover()
+    {
+        foreach (var cover in _covers) cover.GoUp();
+        // The app underneath must not get the Esc that ended the break, so the keyboard goes back when it is let go.
+        if (_uncovered || NativeMethods.EscIsDown) return;
+        _uncovered = true;
+        // Back to whatever the person was doing, unless they switched to something else meanwhile.
+        if (NativeMethods.GetForegroundWindow() == _covers[0].Handle && NativeMethods.IsWindow(_before)) NativeMethods.SetForegroundWindow(_before);
+    }
+
+    private void OpenCameraSettings()
+    {
+        _session.Interrupt(); // the settings would open underneath the cover
+        try { Process.Start(new ProcessStartInfo("ms-settings:privacy-webcam") { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { Log.Write("Camera settings: " + ex.Message); }
+    }
+
+    private void Finish()
+    {
+        if (_ended) return;
+        _ended = true;
+        CompositionTarget.Rendering -= OnRendering;
+        _timer.Stop();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreensChanged;
+        ReleaseCamera();
+        NativeMethods.KeepScreenOn(false);
+        Dog.Disarm();
+        Ended?.Invoke(new BreakResult(_session.Outcome ?? BreakOutcome.Interrupted, _session.Count, _camera.CameraId));
+    }
+}

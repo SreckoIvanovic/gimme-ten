@@ -57,7 +57,9 @@ public sealed class BreakSession
     private HeadSample _sample;
     private bool _everSeen;
 
-    public BreakSession(int squats) => Target = Math.Max(1, squats);
+    private readonly double _maxSeconds;
+
+    public BreakSession(int squats, double maxSeconds = MaxSeconds) => (Target, _maxSeconds) = (Math.Max(1, squats), maxSeconds);
 
     public int Target { get; }
     public BreakPhase Phase { get; private set; } = BreakPhase.Starting;
@@ -96,7 +98,7 @@ public sealed class BreakSession
             if (_now - _doneAt >= DoneSeconds) Phase = BreakPhase.Over;
             return;
         }
-        if (_now >= MaxSeconds) { End(BreakOutcome.TimedOut); return; }
+        if (_now >= _maxSeconds) { End(BreakOutcome.TimedOut); return; }
         if (Phase is BreakPhase.Countdown)
         {
             if (_now >= _countdownEnds) End(BreakOutcome.OnHonor);
