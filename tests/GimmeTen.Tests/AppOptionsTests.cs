@@ -1,0 +1,46 @@
+namespace GimmeTen.Tests;
+
+public class AppOptionsTests
+{
+    [Fact]
+    public void Nothing_given_is_the_normal_app()
+    {
+        var o = AppOptions.Parse([]);
+
+        Assert.False(o.Demo);
+        Assert.Null(o.NoCamera);
+        Assert.Null(o.DataFolder);
+        Assert.Empty(o.Unknown);
+    }
+
+    [Fact]
+    public void Everything_given()
+    {
+        var o = AppOptions.Parse(["--demo", "--no-camera=busy", "--mute", "--hang", "--camera-check", "--data", @"C:\some folder"]);
+
+        Assert.True(o.Demo && o.Mute && o.Hang && o.CameraCheck);
+        Assert.Equal(FakeCamera.Busy, o.NoCamera);
+        Assert.Equal(@"C:\some folder", o.DataFolder);
+        Assert.Empty(o.Unknown);
+    }
+
+    [Fact]
+    public void No_camera_plays_squats_by_default() => Assert.Equal(FakeCamera.Squats, AppOptions.Parse(["--no-camera"]).NoCamera);
+
+    [Theory]
+    [InlineData("--no-camera=bsuy")]
+    [InlineData("--no-camera=")]
+    public void A_typo_after_no_camera_still_means_no_camera(string arg)
+    {
+        var o = AppOptions.Parse([arg]);
+
+        Assert.NotNull(o.NoCamera);
+        Assert.Equal([arg], o.Unknown);
+    }
+
+    [Theory]
+    [InlineData("--nocamera")]
+    [InlineData("demo")]
+    [InlineData("--data")]
+    public void Unknown_switches_are_reported(string arg) => Assert.Equal([arg], AppOptions.Parse([arg]).Unknown);
+}

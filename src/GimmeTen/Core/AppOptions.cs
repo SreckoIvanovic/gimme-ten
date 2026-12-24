@@ -1,0 +1,60 @@
+namespace GimmeTen;
+
+/// <summary>What happens instead of opening the camera when the app is started with --no-camera.</summary>
+public enum FakeCamera
+{
+    /// <summary>Plays recorded squats.</summary>
+    Squats,
+    /// <summary>A camera that works but never sees a face.</summary>
+    Nobody,
+    /// <summary>A camera that starts but never sends a picture.</summary>
+    Silent,
+    Busy, Denied, Missing,
+}
+
+/// <summary>Command line switches. They are for development; people who use the app never need them.</summary>
+public sealed record AppOptions
+{
+    /// <summary>One break after a few seconds, with three squats. The cover leaves by itself after 90 seconds at the latest.</summary>
+    public bool Demo { get; init; }
+    /// <summary>Set: the camera is never opened, whatever else happens.</summary>
+    public FakeCamera? NoCamera { get; init; }
+    /// <summary>Opens the window for trying out the camera.</summary>
+    public bool CameraCheck { get; init; }
+    public bool Mute { get; init; }
+    /// <summary>With --demo: freezes the app in the middle of the break, to see that the cover goes away anyway.</summary>
+    public bool Hang { get; init; }
+    /// <summary>Keeps settings, statistics and the log in this folder instead of the usual one.</summary>
+    public string? DataFolder { get; init; }
+    public IReadOnlyList<string> Unknown { get; init; } = [];
+
+    public static AppOptions Parse(IReadOnlyList<string> args)
+    {
+        var options = new AppOptions();
+        var unknown = new List<string>();
+        for (int i = 0; i < args.Count; i++)
+        {
+            string[] parts = args[i].Split('=', 2);
+            string name = parts[0].ToLowerInvariant();
+            string? value = parts.Length > 1 ? parts[1] : null;
+            switch (name)
+            {
+                case "--demo": options = options with { Demo = true }; break;
+                case "--camera-check": options = options with { CameraCheck = true }; break;
+                case "--mute": options = options with { Mute = true }; break;
+                case "--hang": options = options with { Hang = true }; break;
+                case "--no-camera":
+                    // A typo must never end in opening the camera.
+                    if (!Enum.TryParse(value ?? nameof(FakeCamera.Squats), ignoreCase: true, out FakeCamera fake)) unknown.Add(args[i]);
+                    options = options with { NoCamera = fake };
+                    break;
+                case "--data" when (value ?? args.ElementAtOrDefault(i + 1)) is { Length: > 0 } folder:
+                    if (value == null) i++;
+                    options = options with { DataFolder = folder };
+                    break;
+                default: unknown.Add(args[i]); break;
+            }
+        }
+        return options with { Unknown = unknown };
+    }
+}

@@ -38,6 +38,7 @@
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
     <InternalsVisibleTo Include="GimmeTen.Tests" />
+    <EmbeddedResource Include="Assets\demo-squats.csv" LogicalName="GimmeTen.demo-squats.csv" />
   </ItemGroup>
 
 </Project>

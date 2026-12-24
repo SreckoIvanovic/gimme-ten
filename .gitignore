@@ -4,5 +4,3 @@ publish/
 *.user
 .vs/
 store/out/
-# numbers recorded by the camera check stay on the computer that made them
-recordings/
