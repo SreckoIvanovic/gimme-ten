@@ -1,0 +1,70 @@
+using System.Globalization;
+
+namespace GimmeTen;
+
+public sealed class DayStats
+{
+    /// <summary>Breaks that were done, seen by the camera or on your honor.</summary>
+    public int Breaks { get; set; }
+    public int Squats { get; set; }
+    /// <summary>How many of the breaks were on your honor.</summary>
+    public int OnHonor { get; set; }
+    public int Skipped { get; set; }
+
+    internal void Add(DayStats other)
+    {
+        Breaks += other.Breaks;
+        Squats += other.Squats;
+        OnHonor += other.OnHonor;
+        Skipped += other.Skipped;
+    }
+}
+
+/// <summary>Breaks and squats per day, in a small JSON file on this computer.</summary>
+public sealed class StatsStore(string path, Action<string>? log = null)
+{
+    // What could not be saved yet because something else had the file open.
+    private readonly SortedDictionary<string, DayStats> _pending = [];
+
+    /// <param name="end">When the break ended, in local time. A break over midnight belongs to the new day.</param>
+    public void Record(BreakOutcome outcome, int squats, DateTime end)
+    {
+        var day = outcome switch
+        {
+            BreakOutcome.Completed => new DayStats { Breaks = 1, Squats = squats },
+            BreakOutcome.OnHonor => new DayStats { Breaks = 1, Squats = squats, OnHonor = 1 },
+            BreakOutcome.Skipped => new DayStats { Skipped = 1, Squats = squats },
+            _ => null, // nobody was there, or the computer was locked: nothing to count
+        };
+        if (day == null) return;
+        Add(_pending, Key(DateOnly.FromDateTime(end)), day);
+
+        // Always on top of what the file holds. If it can't be read now, it must not be replaced either.
+        if (JsonFile.Read<SortedDictionary<string, DayStats>>(path, out var days, log) == FileState.Unreadable) return;
+        days ??= [];
+        foreach (var (key, value) in _pending) Add(days, key, value);
+        if (JsonFile.Write(path, days, log)) _pending.Clear();
+    }
+
+    /// <summary>The sum of the last days, today included.</summary>
+    public DayStats Sum(DateOnly today, int days)
+    {
+        var sum = new DayStats();
+        JsonFile.Read<SortedDictionary<string, DayStats>>(path, out var saved, log);
+        for (int i = 0; i < days; i++)
+        {
+            string key = Key(today.AddDays(-i));
+            if (saved?.GetValueOrDefault(key) is { } s) sum.Add(s);
+            if (_pending.GetValueOrDefault(key) is { } p) sum.Add(p);
+        }
+        return sum;
+    }
+
+    private static void Add(SortedDictionary<string, DayStats> days, string key, DayStats value)
+    {
+        if (days.TryGetValue(key, out var day) && day != null) day.Add(value);
+        else (days[key] = new DayStats()).Add(value);
+    }
+
+    private static string Key(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
