@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/GimmeTen/GimmeTen.csproj" />
+  <Project Path="tests/GimmeTen.Tests/GimmeTen.Tests.csproj" />
+</Solution>

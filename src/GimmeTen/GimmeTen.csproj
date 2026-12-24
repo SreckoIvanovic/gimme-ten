@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the icon next to the clock (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GimmeTen</AssemblyName>
+    <RootNamespace>GimmeTen</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- "Remove high DPI settings from the manifest" is advice for WinForms apps. This one is WPF and needs them there. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <Product>Gimme Ten</Product>
+    <AssemblyTitle>Gimme Ten</AssemblyTitle>
+    <Description>Covers your screen every 45 minutes until you do ten squats.</Description>
+    <Version>0.1.0</Version>
+    <Authors>Srecko Ivanovic</Authors>
+    <Company>Srecko Ivanovic</Company>
+    <Copyright>© 2026 Srecko Ivanovic</Copyright>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Both UI frameworks are referenced, but the app is WPF: these would make every "Application" ambiguous. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="GimmeTen.Tests" />
+  </ItemGroup>
+
+</Project>
