@@ -22,7 +22,7 @@ internal partial class BreakView : UserControl
         (_session, _doneToday, _showCamera) = (session, doneToday, showCamera);
         InitializeComponent();
         Dots.Total = session.Target;
-        session.Counted += _ => { if (SystemParameters.ClientAreaAnimation) _bump.Velocity = 2.6; };
+        session.Counted += _ => { if (Motion.On) _bump.Velocity = 2.6; };
         Skip.MouseLeftButtonDown += (_, _) => Skip.CaptureMouse();
         Skip.MouseLeftButtonUp += (_, _) => Skip.ReleaseMouseCapture();
         Refresh(0, 0);

@@ -31,6 +31,7 @@ public partial class App : Application
             return;
         }
 
+        Motion.ForcedOff = _options.NoAnimations;
         string folder = _options.DataFolder ?? DefaultFolder();
         if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne(_options.DataFolder)) { Shutdown(); return; }
 
@@ -105,7 +106,9 @@ public partial class App : Application
         {
             delay.Stop();
             var run = new BreakController(plan, _sounds);
-            run.Ended += async _ => { await run.CameraOff; Shutdown(); };
+            var activity = new ActivityMonitor();
+            activity.Left += () => Dispatcher.BeginInvoke(DispatcherPriority.Send, run.Interrupt);
+            run.Ended += async _ => { activity.Dispose(); await run.CameraOff; Shutdown(); };
             run.Start();
         };
         delay.Start();

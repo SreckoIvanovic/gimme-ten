@@ -125,7 +125,7 @@ internal sealed class BreakController
     private void CoverScreens()
     {
         var screens = System.Windows.Forms.Screen.AllScreens;
-        bool animations = SystemParameters.ClientAreaAnimation;
+        bool animations = Motion.On;
         foreach (var screen in screens.OrderBy(s => s.Primary ? 0 : 1))
         {
             FrameworkElement view;

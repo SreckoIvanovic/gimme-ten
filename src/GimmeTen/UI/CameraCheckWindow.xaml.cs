@@ -45,6 +45,12 @@ internal partial class CameraCheckWindow : Window
         Closed += async (_, _) => await CloseCameraAsync();
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeMethods.SetDwm(new System.Windows.Interop.WindowInteropHelper(this).Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
+    }
+
     private void AddNumber(string name)
     {
         int row = Numbers.RowDefinitions.Count;

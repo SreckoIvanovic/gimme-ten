@@ -24,6 +24,8 @@ public sealed record AppOptions
     public bool Mute { get; init; }
     /// <summary>With --demo: freezes the app in the middle of the break, to see that the cover goes away anyway.</summary>
     public bool Hang { get; init; }
+    /// <summary>As if animations were turned off in Windows.</summary>
+    public bool NoAnimations { get; init; }
     /// <summary>Keeps settings, statistics and the log in this folder instead of the usual one.</summary>
     public string? DataFolder { get; init; }
     public IReadOnlyList<string> Unknown { get; init; } = [];
@@ -43,6 +45,7 @@ public sealed record AppOptions
                 case "--camera-check": options = options with { CameraCheck = true }; break;
                 case "--mute": options = options with { Mute = true }; break;
                 case "--hang": options = options with { Hang = true }; break;
+                case "--no-animations": options = options with { NoAnimations = true }; break;
                 case "--no-camera":
                     // A typo must never end in opening the camera.
                     if (!Enum.TryParse(value ?? nameof(FakeCamera.Squats), ignoreCase: true, out FakeCamera fake)) unknown.Add(args[i]);

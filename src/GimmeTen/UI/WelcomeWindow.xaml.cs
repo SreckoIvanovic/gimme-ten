@@ -19,7 +19,7 @@ internal partial class WelcomeWindow : Window
         How.Text = "When it's time, the screen comes down like a blind. Stand up, step back and squat: it goes up again after the last one.";
         LaterButton.Content = $"No, see you in {settings.IntervalMinutes} minutes";
         Figure.Pose(0, true);
-        if (SystemParameters.ClientAreaAnimation) CompositionTarget.Rendering += OnFrame;
+        if (Motion.On) CompositionTarget.Rendering += OnFrame;
         Closed += (_, _) => CompositionTarget.Rendering -= OnFrame;
     }
 

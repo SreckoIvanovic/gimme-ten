@@ -29,7 +29,7 @@ internal partial class WarningCard : Window
         }
         Now.Click += (_, _) => StartWanted?.Invoke();
         Later.Click += (_, _) => PostponeWanted?.Invoke();
-        if (!SystemParameters.ClientAreaAnimation) _x.Snap();
+        if (!Motion.On) _x.Snap();
         Slide.X = _x.Value;
         Update(BreakScheduler.CardTime);
     }
@@ -49,7 +49,7 @@ internal partial class WarningCard : Window
         if (_leaving) return;
         _leaving = true;
         _x.Target = 400;
-        if (SystemParameters.ClientAreaAnimation) Move(true);
+        if (Motion.On) Move(true);
         else Close();
     }
 
