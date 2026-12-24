@@ -1,0 +1,35 @@
+<Window x:Class="GimmeTen.UI.WarningCard" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:GimmeTen.UI"
+        Title="Gimme Ten" Width="400" Height="170" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        FontFamily="{StaticResource Body}" Foreground="{StaticResource Fg}">
+    <Border x:Name="Card" Margin="20" CornerRadius="16" Background="{StaticResource Back}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="18,16">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="Slide"/>
+        </Border.RenderTransform>
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.45"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <ui:Ring x:Name="Time" Width="26" Height="26" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Message" FontFamily="{StaticResource Display}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Margin="14,0,0,3" Typography.NumeralAlignment="Tabular" AutomationProperties.LiveSetting="Assertive"/>
+            </StackPanel>
+            <Grid Grid.Row="1" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="LaterColumn" Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="Now" Style="{StaticResource Primary}" Content="Start now" Focusable="False"/>
+                <Button x:Name="Later" Grid.Column="1" Style="{StaticResource Quiet}" Content="In 5 minutes" Margin="10,0,0,0" Focusable="False"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -37,5 +37,23 @@ internal static class Texts
         _ => "Without the camera this time.",
     };
 
+    public const string TryDone = "Done. That's how it works";
+
+    // ---- outside of a break --------------------------------------------------------------------------------------
+
+    /// <param name="reason">What the break is waiting for, from <c>BusyDetector</c>.</param>
+    /// <param name="pausedUntil">Local time.</param>
+    public static string Status(SchedulerState state, TimeSpan left, string? reason, DateTime pausedUntil, DateTime now) => state switch
+    {
+        SchedulerState.OnBreak => "On a break",
+        SchedulerState.Paused => "Paused until " + (pausedUntil.Date == now.Date ? "" : "tomorrow, ") + pausedUntil.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+        SchedulerState.Waiting => reason is null ? "The break is waiting for you" : $"The break is waiting: {reason}",
+        _ when left < TimeSpan.FromSeconds(59.5) => "Next break in less than a minute",
+        _ => $"Next break in {Math.Round(left.TotalMinutes):0} min",
+    };
+
+    public static string Today(DayStats day) => day.Breaks == 0 ? "No breaks yet today"
+        : $"{day.Breaks} {(day.Breaks == 1 ? "break" : "breaks")} and {day.Squats} squats today";
+
     public static string Done(int today) => today <= 1 ? "Done. That's the first one today" : $"Done. That's {today} today";
 }

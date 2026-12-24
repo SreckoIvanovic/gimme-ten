@@ -1,0 +1,64 @@
+using Microsoft.Win32;
+
+namespace GimmeTen.Services;
+
+/// <summary>
+/// Start with Windows. Windows itself keeps this setting (it can be changed in Task Manager too), so it is always asked
+/// and never remembered here.
+/// </summary>
+internal static class AutoStart
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string Name = "GimmeTen";
+    private const string TaskId = "GimmeTenStartup"; // must match the TaskId in the Store manifest
+
+    public static async Task<bool> IsOnAsync()
+    {
+        try
+        {
+            if (NativeMethods.IsPackaged())
+            {
+                var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
+                return task.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
+            }
+            using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+            using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey);
+            return IsOn(run?.GetValue(Name) as string, approved?.GetValue(Name) as byte[], Environment.ProcessPath);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Start with Windows: " + ex.Message);
+            return false;
+        }
+    }
+
+    /// <param name="approved">Task Manager's own list: an odd first byte means switched off there.</param>
+    internal static bool IsOn(string? command, byte[]? approved, string? program) =>
+        command != null && program != null && command.Trim('"').Equals(program, StringComparison.OrdinalIgnoreCase)
+        && (approved is not { Length: > 0 } || (approved[0] & 1) == 0);
+
+    /// <returns>Whether it is on afterwards: Windows can refuse if it was switched off in Task Manager.</returns>
+    public static async Task<bool> SetAsync(bool on)
+    {
+        try
+        {
+            if (NativeMethods.IsPackaged())
+            {
+                var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
+                if (on) await task.RequestEnableAsync(); else task.Disable();
+            }
+            else
+            {
+                using var run = Registry.CurrentUser.CreateSubKey(RunKey);
+                if (on) run.SetValue(Name, $"\"{Environment.ProcessPath}\""); else run.DeleteValue(Name, false);
+                using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
+                approved?.DeleteValue(Name, false);
+            }
+        }
+        catch (Exception ex) { Log.Write("Start with Windows: " + ex.Message); }
+        bool now = await IsOnAsync();
+        Log.Write($"Start with Windows: {(now ? "on" : "off")}");
+        return now;
+    }
+}

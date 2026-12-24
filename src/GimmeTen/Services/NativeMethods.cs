@@ -58,6 +58,63 @@ internal static class NativeMethods
         return GetForegroundWindow() == hWnd;
     }
 
+    // ---- what is going on ----------------------------------------------------------------------------------------
+
+    [DllImport("kernel32.dll")] private static extern ulong GetTickCount64();
+    /// <summary>Since the computer was started, including the time it slept.</summary>
+    public static TimeSpan Uptime => TimeSpan.FromMilliseconds(GetTickCount64());
+
+    [StructLayout(LayoutKind.Sequential)] private struct LASTINPUTINFO { public uint Size, Time; }
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+    /// <summary>Since the last touch of the mouse or the keyboard.</summary>
+    public static TimeSpan Idle
+    {
+        get
+        {
+            var info = new LASTINPUTINFO { Size = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+            return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)GetTickCount64() - info.Time)) : TimeSpan.Zero;
+        }
+    }
+
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+    /// <summary>What Windows itself uses to hold back notifications: 2 = something fills the screen, 3 = a game, 4 = a presentation.</summary>
+    public static int NotificationState => SHQueryUserNotificationState(out int state) == 0 ? state : 0;
+
+    [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int Size; public RECT Monitor, Work; public uint Flags; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
+
+    public static string ClassName(IntPtr hWnd)
+    {
+        var name = new System.Text.StringBuilder(128);
+        GetClassName(hWnd, name, name.Capacity);
+        return name.ToString();
+    }
+
+    /// <summary>The window covers its whole screen and has no title bar.</summary>
+    public static bool IsFullscreen(IntPtr hWnd)
+    {
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hWnd, 2), ref info) || !GetWindowRect(hWnd, out var r)) return false;
+        bool covers = r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom;
+        return covers && (GetWindowLongPtr(hWnd, GWL_STYLE).ToInt64() & WS_CAPTION) != WS_CAPTION;
+    }
+
+    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
+
+    // ---- packaging -----------------------------------------------------------------------------------------------
+
+    private const int APPMODEL_ERROR_NO_PACKAGE = 15700;
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder? name);
+    /// <summary>True when running from an MSIX package (the Microsoft Store build).</summary>
+    public static bool IsPackaged()
+    {
+        int length = 0;
+        return GetCurrentPackageFullName(ref length, null) != APPMODEL_ERROR_NO_PACKAGE;
+    }
+
     // ---- power ---------------------------------------------------------------------------------------------------
 
     private const uint ES_CONTINUOUS = 0x80000000, ES_DISPLAY_REQUIRED = 0x2;

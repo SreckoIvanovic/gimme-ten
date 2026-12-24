@@ -21,7 +21,7 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
             </Grid>
 
-            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,70,0,0">
+            <StackPanel Grid.Column="3" VerticalAlignment="Top" Margin="0,160,0,0">
                 <StackPanel Orientation="Horizontal" Height="330">
                     <TextBlock x:Name="Number" Text="0" FontSize="400" FontWeight="SemiBold" LineHeight="330" LineStackingStrategy="BlockLineHeight"
                                Typography.NumeralAlignment="Tabular" Margin="-18,0,0,0" RenderTransformOrigin="0.3,0.6" Opacity="0.3">
@@ -32,9 +32,9 @@
                     <TextBlock x:Name="Unit" FontSize="34" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="22,0,0,38"/>
                 </StackPanel>
                 <ui:ProgressDots x:Name="Dots" Height="16" Margin="0,34,0,0"/>
-                <TextBlock x:Name="Hint" FontSize="42" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,38,0,0" Height="116"
+                <TextBlock x:Name="Hint" FontSize="42" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,38,0,0" MinHeight="54"
                            LineHeight="54" AutomationProperties.LiveSetting="Polite"/>
-                <TextBlock x:Name="Why" FontSize="24" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4,0,0" Height="34"/>
+                <TextBlock x:Name="Why" FontSize="24" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                 <Button x:Name="Action" Style="{StaticResource Quiet}" Focusable="False" HorizontalAlignment="Left" Height="56" FontSize="22"
                         Padding="26,0" Margin="0,14,0,0" Visibility="Hidden" Click="Action_Click"/>
             </StackPanel>

@@ -8,7 +8,8 @@ using GimmeTen.Services;
 namespace GimmeTen.UI;
 
 /// <summary>What a break needs to know beforehand.</summary>
-internal sealed record BreakPlan(int Squats, int DoneToday, bool ShowCamera, Func<IHeadSource> Camera)
+/// <param name="DoneToday">Breaks done today before this one, or null when this one doesn't count.</param>
+internal sealed record BreakPlan(int Squats, int? DoneToday, bool ShowCamera, Func<IHeadSource> Camera)
 {
     public double MaxSeconds { get; init; } = BreakSession.MaxSeconds;
     /// <summary>For trying out the watchdog: stop responding after a few seconds.</summary>

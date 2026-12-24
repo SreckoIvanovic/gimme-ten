@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using GimmeTen.Camera;
 using GimmeTen.Services;
 using GimmeTen.UI;
@@ -7,42 +8,137 @@ namespace GimmeTen;
 
 public partial class App : Application
 {
+    private const double DemoSeconds = 90;
+
+    private AppOptions _options = new();
+    private SettingsStore _settings = null!;
+    private StatsStore _stats = null!;
+    private Sounds _sounds = null!;
+    private AppController? _controller;
+    private SettingsWindow? _settingsWindow;
+    private Mutex? _single;
+    private EventWaitHandle? _showSettings;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var options = AppOptions.Parse(e.Args);
-        if (options.Unknown.Count > 0)
+        _options = AppOptions.Parse(e.Args);
+        if (_options.Unknown.Count > 0)
         {
+            // Better not to start at all than to turn a camera on because of a typo in "--no-camera".
+            Console.Error.WriteLine("Unknown: " + string.Join(" ", _options.Unknown));
             Shutdown(2);
             return;
         }
 
-        string folder = options.DataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GimmeTen");
-        Log.Start(folder);
-        var settings = new SettingsStore(Path.Combine(folder, "settings.json"), Log.Write);
-        var sounds = new Sounds(() => settings.Current.Sound && !options.Mute);
+        string folder = _options.DataFolder ?? DefaultFolder();
+        if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne(_options.DataFolder)) { Shutdown(); return; }
 
-        if (options.CameraCheck)
+        Log.Start(folder);
+        Log.Write($"Started (pid {Environment.ProcessId}){string.Concat(e.Args.Select(a => " " + a))}");
+        DispatcherUnhandledException += (_, ex) => { Log.Write("UI error: " + ex.Exception); ex.Handled = true; };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Write("Fatal: " + ex.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Write("Task error: " + ex.Exception); ex.SetObserved(); };
+
+        _settings = new SettingsStore(Path.Combine(folder, "settings.json"), Log.Write);
+        _stats = new StatsStore(Path.Combine(folder, "stats.json"), Log.Write);
+        _sounds = new Sounds(() => _settings.Current.Sound && !_options.Mute);
+
+        if (_options.CameraCheck) CheckCamera(folder);
+        else if (_options.Demo) RunDemo();
+        else RunAllDay();
+    }
+
+    // The Store (MSIX) build keeps its files in the package's own LocalState folder, a real path that people can open.
+    // Writes to %APPDATA% would be redirected by the package, so the files would not be where they seem to be.
+    private static string DefaultFolder() => NativeMethods.IsPackaged()
+        ? global::Windows.Storage.ApplicationData.Current.LocalFolder.Path
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GimmeTen");
+
+    private void RunAllDay()
+    {
+        _controller = new AppController(_options, _settings, _stats, _sounds);
+        _controller.Tray.SettingsWanted += ShowSettings;
+        ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+        _controller.Start();
+        if (!_settings.Current.Welcomed) Welcome();
+    }
+
+    private void Welcome()
+    {
+        var window = new WelcomeWindow(_settings.Current);
+        window.Chosen += async (autoStart, tryNow) =>
         {
-            var window = new CameraCheckWindow(() => HeadSources.Create(options.NoCamera, settings.Current.Camera), Path.Combine(folder, "recordings"), sounds);
-            window.Closed += (_, _) => Shutdown();
-            window.Show();
-            return;
-        }
-        if (options.Demo)
+            _settings.Change(s => s.Welcomed = true);
+            if (tryNow) _controller!.TryOut();
+            await AutoStart.SetAsync(autoStart);
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    private void ShowSettings()
+    {
+        if (_controller!.OnBreak) return;
+        if (_settingsWindow == null)
         {
-            var plan = new BreakPlan(3, 2, settings.Current.ShowCamera && options.NoCamera == null, () => HeadSources.Create(options.NoCamera, settings.Current.Camera)) { MaxSeconds = 90, Hang = options.Hang };
-            var delay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-            delay.Tick += (_, _) =>
-            {
-                delay.Stop();
-                var run = new BreakController(plan, sounds);
-                run.Ended += async _ => { await run.CameraOff; Shutdown(); };
-                run.Start();
-            };
-            delay.Start();
-            return;
+            _settingsWindow = new SettingsWindow(_settings, _stats);
+            _settingsWindow.TryWanted += _controller.TryOut;
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
         }
-        Shutdown();
+        if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>One break, for trying things out. It has its own rules: three squats and gone after 90 seconds.</summary>
+    private void RunDemo()
+    {
+        var settings = _settings.Current;
+        var plan = new BreakPlan(3, 2, settings.ShowCamera && _options.NoCamera == null, () => HeadSources.Create(_options.NoCamera, settings.Camera, settings.LastGoodCamera))
+        {
+            MaxSeconds = DemoSeconds,
+            Hang = _options.Hang,
+        };
+        var delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        delay.Tick += (_, _) =>
+        {
+            delay.Stop();
+            var run = new BreakController(plan, _sounds);
+            run.Ended += async _ => { await run.CameraOff; Shutdown(); };
+            run.Start();
+        };
+        delay.Start();
+    }
+
+    private void CheckCamera(string folder)
+    {
+        var window = new CameraCheckWindow(() => HeadSources.Create(_options.NoCamera, _settings.Current.Camera), Path.Combine(folder, "recordings"), _sounds);
+        window.Closed += (_, _) => Shutdown();
+        window.Show();
+    }
+
+    /// <summary>Starting the app a second time opens the settings of the one that is already running.</summary>
+    private bool IsOnlyOne(string? folder)
+    {
+        string name = "GimmeTen" + (folder == null ? "" : "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder)))[..12]);
+        _single = new Mutex(true, name + ".Running", out bool isFirst);
+        _showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".ShowSettings");
+        if (!isFirst) _showSettings.Set();
+        return isFirst;
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        _controller?.Dispose();
+        _controller = null;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _controller?.Dispose();
+        Log.Write($"Exit (code {e.ApplicationExitCode})");
+        base.OnExit(e);
     }
 }

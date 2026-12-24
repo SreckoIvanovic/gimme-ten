@@ -10,14 +10,14 @@ namespace GimmeTen.UI;
 internal partial class BreakView : UserControl
 {
     private readonly BreakSession _session;
-    private readonly int _doneToday;
+    private readonly int? _doneToday;
     private readonly bool _showCamera;
     private readonly Spring _bump = new(1) { Stiffness = 320, Damping = 15 };
     private double _pace;
 
-    /// <param name="doneToday">Breaks done today, without this one.</param>
+    /// <param name="doneToday">Breaks done today, without this one. Null: this one doesn't count.</param>
     /// <param name="showCamera">False: the drawn figure instead of the picture.</param>
-    public BreakView(BreakSession session, int doneToday, bool showCamera)
+    public BreakView(BreakSession session, int? doneToday, bool showCamera)
     {
         (_session, _doneToday, _showCamera) = (session, doneToday, showCamera);
         InitializeComponent();
@@ -73,7 +73,7 @@ internal partial class BreakView : UserControl
         Number.Foreground = done ? (Brush)FindResource("Good") : (Brush)FindResource("Fg");
         Unit.Text = countdown ? "seconds" : "";
         Dots.Done = countdown ? paced : _session.Count;
-        Hint.Text = done ? Texts.Done(_doneToday + 1)
+        Hint.Text = done ? (_doneToday is { } today ? Texts.Done(today + 1) : Texts.TryDone)
             : countdown ? Texts.OnYourHonor(_session.Target - _session.Count)
             : Texts.Hint(_session.Hint);
         Why.Text = countdown ? Texts.Why(_session.Problem) : "";
