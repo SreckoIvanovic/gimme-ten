@@ -22,11 +22,12 @@ internal static class Tone
     internal static byte[] Notes(params (double At, double Frequency)[] notes)
     {
         const double length = 0.55;
-        var sound = new double[(int)((notes.Max(n => n.At) + length) * Rate)];
+        const int samples = (int)(length * Rate);
+        var sound = new double[notes.Max(n => (int)(n.At * Rate)) + samples];
         foreach (var (at, frequency) in notes)
         {
             int start = (int)(at * Rate);
-            for (int i = 0; i < length * Rate; i++)
+            for (int i = 0; i < samples; i++)
             {
                 double t = (double)i / Rate, w = 2 * Math.PI * frequency * t;
                 double shape = Math.Min(t / 0.004, 1) * Math.Exp(-t * 9) * Math.Min((length - t) / 0.05, 1);
