@@ -16,7 +16,7 @@ internal partial class WarningCard : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Spring _x = new(380) { Target = 0 };
     private double _last;
-    private bool _leaving;
+    private bool _leaving, _moving;
 
     public WarningCard(int squats, bool canPostpone)
     {
@@ -49,7 +49,18 @@ internal partial class WarningCard : Window
         if (_leaving) return;
         _leaving = true;
         _x.Target = 400;
-        if (!SystemParameters.ClientAreaAnimation) Close();
+        if (SystemParameters.ClientAreaAnimation) Move(true);
+        else Close();
+    }
+
+    /// <summary>Draws every frame only while the card slides; it lies still for most of its half minute.</summary>
+    private void Move(bool on)
+    {
+        if (_moving == on) return;
+        _moving = on;
+        _last = _clock.Elapsed.TotalSeconds;
+        if (on) CompositionTarget.Rendering += OnFrame;
+        else CompositionTarget.Rendering -= OnFrame;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -58,8 +69,8 @@ internal partial class WarningCard : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         NativeMethods.AddExStyle(hwnd, NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         Place(hwnd);
-        CompositionTarget.Rendering += OnFrame;
-        Closed += (_, _) => CompositionTarget.Rendering -= OnFrame;
+        Move(true);
+        Closed += (_, _) => Move(false);
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -81,7 +92,7 @@ internal partial class WarningCard : Window
     {
         double now = _clock.Elapsed.TotalSeconds, dt = Math.Min(now - _last, 1.0 / 30);
         _last = now;
-        if (_x.Settled && !_leaving) return;
+        if (_x.Settled && !_leaving) { _x.Snap(); Slide.X = _x.Value; Move(false); return; }
         _x.Step(dt);
         Slide.X = _x.Value;
         if (_leaving && _x.Value > 378) Close();

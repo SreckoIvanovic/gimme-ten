@@ -10,7 +10,10 @@ using Windows.Media.MediaProperties;
 
 namespace GimmeTen.Camera;
 
-public sealed record CameraInfo(string Id, string Name);
+public sealed record CameraInfo(string Id, string Name)
+{
+    public override string ToString() => Name; // what the list and screen readers show
+}
 
 /// <summary>
 /// The real camera. Every picture is looked at in memory by the face detector that comes with Windows and then dropped.

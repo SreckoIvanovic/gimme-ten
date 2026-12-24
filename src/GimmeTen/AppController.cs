@@ -25,6 +25,7 @@ internal sealed class AppController : IDisposable
     private BreakController? _break;
     private WarningCard? _card;
     private string? _reason;
+    private SchedulerState _logged;
     private int _looks;
 
     public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds)
@@ -79,6 +80,9 @@ internal sealed class AppController : IDisposable
         }
         _card?.Update(_scheduler.Left);
         ShowState();
+        if (_scheduler.State == _logged) return;
+        _logged = _scheduler.State;
+        Log.Write(Texts.Status(_logged, _scheduler.Left, _reason, DateTime.Now + _scheduler.PauseLeft, DateTime.Now));
     }
 
     private void ShowState()

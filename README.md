@@ -1,16 +1,73 @@
+<p align="center">
+  <img src="src/GimmeTen/Assets/GimmeTen.png" width="96" alt="Gimme Ten icon">
+</p>
+
 <h1 align="center">Gimme Ten</h1>
 
 <p align="center">
   A Windows app that covers your screen every 45 minutes and only lets go after ten squats.
 </p>
 
+<p align="center">
+  <a href="https://github.com/SreckoIvanovic/gimme-ten/actions/workflows/ci.yml"><img src="https://github.com/SreckoIvanovic/gimme-ten/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/break.png" alt="A break: the figure in the middle of a squat, the number of squats next to it" width="720">
+</p>
+
 ---
 
-**Work in progress.** Nothing to download yet.
+> **Work in progress.** Everything below is built and tested with recorded and invented squats. The test with a real camera
+> and a real person comes next, so there is nothing to download yet.
 
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
-comes down like a blind, you do ten squats, and it goes back up. The pictures are looked at on your computer, never saved
-and never sent anywhere.
+comes down like a blind, you do ten squats, and it goes back up.
+
+## Features
+
+- **Counts for real.** The camera follows your head. Half squats, leaning towards the screen and sitting down don't count.
+- **Never out of the blue.** A small card announces every break 30 seconds ahead, with "Start now" and "In 5 minutes" (once per break).
+- **Waits while you're busy.** During calls, films, games and presentations it holds the break back until a minute after you're done.
+- **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already.
+- **Always a way out.** Hold `Esc` for three seconds, in any situation. It's a deal with yourself, not a lock.
+- **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor against a countdown.
+- **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
+  no network code at all. If you don't want to see yourself, a drawn figure takes your place.
+
+| The card | Settings |
+|:---:|:---:|
+| ![The card that announces a break](docs/screenshots/card.png) | ![The settings](docs/screenshots/settings.png) |
+
+## Usage
+
+The app lives next to the clock. The ring of the icon empties until the next break.
+
+| Action | How |
+|---|---|
+| Start a break right away | Right-click the icon, **Start now** |
+| Get out of a break | Hold `Esc` for three seconds, or hold the button at the bottom |
+| Leave me alone for a while | Right-click the icon, **Pause for 1 hour** or **Pause until tomorrow** |
+| Settings | Double-click the icon, or start the app again |
+
+For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. The app tells you when to step back,
+tilt the screen or turn on a light, and starts counting when your squat fits the picture.
+
+You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of squats (5, 10, 15 or 20). The settings are stored in
+`%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
+
+## How it works
+
+- **WPF on .NET 10**, without any NuGet packages in the app.
+- **Finding the head:** `Windows.Media.FaceAnalysis.FaceDetector`, which is part of Windows, looks at up to 15 pictures a second.
+- **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
+  still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. When the face
+  gets bigger or smaller, you have moved, and it starts over from there.
+- **The schedule:** [`BreakScheduler`](src/GimmeTen/Core/BreakScheduler.cs) knows nothing about Windows. Once a second it is told what is going on and
+  answers what to do, so hours of work are tested in milliseconds.
+- **Calls** are recognized by the list Windows keeps of who is using the microphone and the camera.
+- **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
+- **If it hangs:** a watchdog on its own thread closes the app after ten seconds, and the cover with it. No break takes longer than five minutes.
 
 ## Build from source
 
@@ -19,9 +76,35 @@ Requirements: Windows 10 (19041+) or Windows 11 and the [.NET 10 SDK](https://do
 ```powershell
 git clone https://github.com/SreckoIvanovic/gimme-ten.git
 cd gimme-ten
-dotnet build
+.\Install.cmd
+```
+
+`Install.cmd` builds a single self-contained `GimmeTen.exe`, installs it to `%LOCALAPPDATA%\Programs\GimmeTen` (no admin rights needed), adds a
+Start menu shortcut and an entry in **Settings > Apps > Installed apps**, and starts it. Run it again to update.
+
+To try it without installing:
+
+| Command | What it does |
+|---|---|
+| `dotnet run --project src/GimmeTen -c Release -- --demo` | One break after 5 seconds, three squats, gone after 90 seconds at the latest |
+| `dotnet run --project src/GimmeTen -c Release -- --demo --no-camera` | The same with recorded squats, the camera stays off |
+| `dotnet run --project src/GimmeTen -c Release -- --camera-check` | A window that shows what the counter sees and records it, as numbers only |
+
+To run the tests (they never turn on the camera):
+
+```powershell
 dotnet test
 ```
+
+## Similar apps
+
+- [GetUpLock](https://github.com/ahkid/GetUpLock) had the same idea for Windows: it locks the screen and counts squats with the camera. Gimme Ten was
+  written independently. It differs in waiting for calls and full-screen apps by itself, and in guiding you into the picture.
+- [Stretchly](https://github.com/hovancik/stretchly) reminds you to take breaks and trusts you to take them.
+
+## Not medical advice
+
+If something hurts, skip the break.
 
 ## License
 

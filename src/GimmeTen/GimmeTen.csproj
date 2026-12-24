@@ -14,6 +14,7 @@
     <!-- "Remove high DPI settings from the manifest" is advice for WinForms apps. This one is WPF and needs them there. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon>Assets\GimmeTen.ico</ApplicationIcon>
 
     <Product>Gimme Ten</Product>
     <AssemblyTitle>Gimme Ten</AssemblyTitle>
@@ -38,6 +39,7 @@
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
     <InternalsVisibleTo Include="GimmeTen.Tests" />
+    <Resource Include="Assets\GimmeTen.ico" />
     <EmbeddedResource Include="Assets\demo-squats.csv" LogicalName="GimmeTen.demo-squats.csv" />
   </ItemGroup>
 
