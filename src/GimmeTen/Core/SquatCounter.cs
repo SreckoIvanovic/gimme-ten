@@ -36,6 +36,9 @@ public sealed class SquatCounter
     /// <summary>How far down the head is now, in face heights (0 = standing). For drawing.</summary>
     public double Drop { get; private set; }
 
+    /// <summary>Where the centre of the head has to get to, in pixels from the top. For drawing.</summary>
+    public double? LineY => Phase == SquatPhase.Calibrating ? null : _standing + DownAt * _size;
+
     /// <summary>No face for a while: time to tell the person.</summary>
     public bool IsLost => _now - _lastSeen > LostAfterSeconds;
 
