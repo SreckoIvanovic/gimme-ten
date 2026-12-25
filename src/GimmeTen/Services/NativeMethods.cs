@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace GimmeTen.Services;
 
@@ -125,11 +126,32 @@ internal static class NativeMethods
 
     [StructLayout(LayoutKind.Sequential)] private struct PROCESS_BASIC_INFORMATION { public IntPtr ExitStatus, Environment, Affinity, Priority, Id, Parent; }
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr process, int what, ref PROCESS_BASIC_INFORMATION answer, int size, out int length);
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000; // Windows allows that even for programs that run as administrator
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref int length);
+
     /// <summary>Id of the process that started this one, or 0.</summary>
-    public static int ParentOf(IntPtr process)
+    public static int ParentOf(int process)
     {
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process);
+        if (handle == IntPtr.Zero) return 0;
         var answer = new PROCESS_BASIC_INFORMATION();
-        return NtQueryInformationProcess(process, 0, ref answer, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), out _) == 0 ? (int)answer.Parent : 0;
+        int problem = NtQueryInformationProcess(handle, 0, ref answer, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), out _);
+        CloseHandle(handle);
+        return problem == 0 ? (int)answer.Parent : 0;
+    }
+
+    /// <summary>The file of a running program, or null.</summary>
+    public static string? PathOf(int process)
+    {
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process);
+        if (handle == IntPtr.Zero) return null;
+        var path = new StringBuilder(1024);
+        int length = path.Capacity;
+        bool known = QueryFullProcessImageName(handle, 0, path, ref length);
+        CloseHandle(handle);
+        return known ? path.ToString() : null;
     }
 
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);

@@ -230,12 +230,25 @@ public class ProgramsTests
         using var program = System.Diagnostics.Process.Start(start)!;
         try
         {
-            Assert.Equal(Environment.ProcessId, NativeMethods.ParentOf(program.Handle));
+            Assert.Equal(Environment.ProcessId, NativeMethods.ParentOf(program.Id));
             Assert.Equal("Windows Command Processor", Programs.NameOf(program.Id));
         }
         finally { program.Kill(); }
         program.WaitForExit();
-        Assert.Null(Programs.NameOf(program.Id));
+        Assert.Equal(0, NativeMethods.ParentOf(0));
+    }
+
+    [Fact]
+    public void A_program_that_has_ended_has_no_name()
+    {
+        int id;
+        using (var program = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c exit") { CreateNoWindow = true })!)
+        {
+            id = program.Id;
+            program.WaitForExit();
+        }
+
+        Assert.Null(Programs.NameOf(id));
     }
 }
 

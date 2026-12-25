@@ -93,16 +93,17 @@ internal static class Programs
     /// <summary>The name people know a program by, or null when it is not running any more.</summary>
     public static string? NameOf(int process)
     {
+        process = Owner(process);
         try
         {
-            using var program = Process.GetProcessById(Owner(process));
-            string name = program.ProcessName;
-            try
-            {
-                if (program.MainModule?.FileVersionInfo.FileDescription?.Trim() is { Length: > 0 and <= LongestName } known) name = known;
-            }
-            catch (System.ComponentModel.Win32Exception) { } // runs as administrator: Windows gives only the short name
-            return name;
+            if (NativeMethods.PathOf(process) is { } path && FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() is { Length: > 0 and <= LongestName } name) return name;
+        }
+        catch (FileNotFoundException) { }
+
+        try
+        {
+            using var program = Process.GetProcessById(process);
+            return program.ProcessName;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return null; }
     }
@@ -116,7 +117,7 @@ internal static class Programs
             {
                 using var part = Process.GetProcessById(process);
                 if (!part.ProcessName.Equals(WebView, StringComparison.OrdinalIgnoreCase)) break;
-                using var above = Process.GetProcessById(NativeMethods.ParentOf(part.Handle));
+                using var above = Process.GetProcessById(NativeMethods.ParentOf(process));
                 if (above.Id == 0 || above.StartTime > part.StartTime) break; // it has ended, and its number belongs to somebody else now
                 process = above.Id;
             }
