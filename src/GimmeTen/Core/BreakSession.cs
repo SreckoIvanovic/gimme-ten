@@ -93,7 +93,7 @@ public sealed class BreakSession
             double gone = (Target - Count) * CountdownSecondsPerSquat - CountdownLeft, into = gone % CountdownSecondsPerSquat;
             int number = Count + (int)(gone / CountdownSecondsPerSquat) + (into > PaceIsUpAgain ? 1 : 0);
             double down = Math.Max(0, into - PaceStands) / (CountdownSecondsPerSquat - PaceStands);
-            return (Math.Min(number, Target), 1.15 * (1 - Math.Cos(2 * Math.PI * down)) / 2);
+            return (Math.Min(number, Target), Moment.DepthOf(down));
         }
     }
     public double? LineY => _counter.LineY;

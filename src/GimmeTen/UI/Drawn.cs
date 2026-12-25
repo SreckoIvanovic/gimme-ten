@@ -48,8 +48,11 @@ internal abstract class Drawn : FrameworkElement
         Fit();
     }
 
+    /// <summary>What it is part of already says what it shows.</summary>
+    public bool IsDecoration { get; set; }
+
     // The numbers in here are drawn and not text, so programs that read the screen aloud need to be told.
-    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+    protected override AutomationPeer? OnCreateAutomationPeer() => IsDecoration ? null : new FrameworkElementAutomationPeer(this);
 
     public void Say(string text)
     {

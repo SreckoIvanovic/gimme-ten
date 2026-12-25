@@ -45,7 +45,7 @@ public static class Scenes
     };
 
     /// <summary>A pale wall, and rubber as red as it gets.</summary>
-    public static readonly Scene Balloon = new("Balloon", "A balloon, and you are the pump until it bursts")
+    public static readonly Scene Balloon = new("Balloon", "A balloon that you pump up until it bursts")
     {
         Begins = "The balloon needs you", Follow = "Squat along with the pump.",
         Theme = new("Balloon", "Pale green and a red balloon", Weave.Slots, new Sky(new Daylight(0xCF3427, 0xC0291E)))
@@ -56,7 +56,7 @@ public static class Scenes
     };
 
     /// <summary>Red rock in the evening.</summary>
-    public static readonly Scene Bridges = new("Bridges", "The roof of a train, and a low bridge for every squat")
+    public static readonly Scene Bridges = new("Bridges", "A train, and a low bridge for every squat")
     {
         Begins = "The train leaves", Follow = "Squat under every bridge.",
         Theme = new("Bridges", "Red rock and warm light", Weave.Slots, new Sky(new Daylight(0xFFDC98, 0xF7B95E)))

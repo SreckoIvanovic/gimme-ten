@@ -68,7 +68,7 @@ internal sealed class SquattingBlind : Blind
             Stop();
             return;
         }
-        _number.Depth = into < Down ? 1.15 * (1 - Math.Cos(2 * Math.PI * into / Down)) / 2 : 0;
+        _number.Depth = into < Down ? Moment.DepthOf(into / Down) : 0;
         _number.Step(now - _last);
         _last = now;
         Draw();

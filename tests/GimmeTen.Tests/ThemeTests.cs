@@ -136,33 +136,93 @@ public class ThemeTests : TempFolder
     // ---- choosing one --------------------------------------------------------------------------------------------
 
     private static RadioButton[] Samples(SettingsWindow window) => [.. window.ThemePicker.Samples.Children.Cast<RadioButton>()];
-    private static string Chosen(SettingsWindow window) => Samples(window).Single(s => s.IsChecked == true).Tag is Theme theme ? theme.Name : "";
+    private static string Chosen(SettingsWindow window) => Samples(window).Single(s => s.IsChecked == true).Tag is Choice choice ? choice.Name : "";
 
     [Fact]
     public Task Choosing_one_changes_everything_at_once() => Ui.Run(() =>
     {
         string file = Path.Combine(Folder, "settings.json");
         var settings = new SettingsStore(file);
-        Look.AskTheme = () => Themes.Named(settings.Current.Theme); // the same two lines as in App.xaml.cs
+        // The same three lines as in App.xaml.cs.
+        Look.AskScene = () => Scenes.Named(settings.Current.Scene);
+        Look.AskTheme = () => Themes.Named(settings.Current.Theme);
         settings.Changed += _ => Look.Update();
         try
         {
             var window = new SettingsWindow(settings, new StatsStore(Path.Combine(Folder, "stats.json")));
             Assert.Equal("Shutter", Chosen(window));
 
-            Samples(window).Single(s => ((Theme)s.Tag).Name == "Neon").IsChecked = true;
+            foreach (string name in new[] { "Neon", "Lift", "Balloon", "Shutter", "Bridges", "Riad" })
+            {
+                var choice = Choice.All.Single(c => c.Name == name);
+                Samples(window).Single(s => ReferenceEquals(s.Tag, choice)).IsChecked = true;
 
-            Assert.Equal("Neon", Chosen(window));
-            Assert.Equal(Look.Of(Themes.Neon.Chalk), ((SolidColorBrush)window.Foreground).Color);
-            Assert.Equal(Themes.Neon.About, window.ThemePicker.About.Text);
-            Assert.Equal([Themes.Neon], window.ThemePicker.Opening.Children.Cast<Blind>().Select(b => b.Theme));
-            Assert.Equal("Neon", new SettingsStore(file).Current.Theme); // also after a restart
+                Assert.Equal(name, Chosen(window));
+                Assert.Same(choice.Scene, Look.Scene);
+                Assert.Equal(Look.Of((choice.Theme ?? choice.Scene.Theme!).Chalk), ((SolidColorBrush)window.Foreground).Color);
+                Assert.Equal(choice.About, window.ThemePicker.About.Text);
+                var shown = Assert.Single(window.ThemePicker.Opening.Children.Cast<FrameworkElement>());
+                Assert.Equal(choice.About, System.Windows.Automation.AutomationProperties.GetName(shown));
+                Assert.Same(choice, Choice.In(new SettingsStore(file).Current)); // also after a restart
+            }
         }
         finally
         {
-            Look.AskTheme = () => Themes.Shutter;
+            (Look.AskScene, Look.AskTheme) = (() => Scenes.Blind, () => Themes.Shutter);
             Look.Update();
         }
+    });
+
+    /// <summary>For the people all of them are themes, so no two may have the same name.</summary>
+    [Fact]
+    public void Each_choice_is_something_else()
+    {
+        Assert.Equal(Themes.All.Count + Scenes.All.Count - 1, Choice.All.Count);
+        Assert.Distinct(Choice.All.Select(c => c.Name.ToLowerInvariant()));
+        Assert.Same(Choice.All[0], Choice.In(new Settings()));
+        Assert.All(Choice.All, choice =>
+        {
+            var settings = new Settings { Scene = "Lift", Theme = "Reed" };
+            choice.PutIn(settings);
+            Assert.Same(choice, Choice.In(settings));
+        });
+    }
+
+    /// <summary>It shows what would be chosen, and not what is in use.</summary>
+    [Fact]
+    public async Task A_sample_stays_the_same_whatever_is_chosen()
+    {
+        var seen = new Dictionary<string, byte[]>();
+        foreach (var choice in new[] { Choice.All[0], Choice.All[7], Choice.All[^1] })
+            await Ui.Run(() =>
+            {
+                var window = Settings();
+                var inside = Fitted(window);
+                window.ThemePicker.Show(choice, 10);
+                inside.UpdateLayout();
+                foreach (var sample in Samples(window))
+                {
+                    string name = ((Choice)sample.Tag).Name;
+                    var pixels = Ui.Draw((FrameworkElement)sample.Content, $"small-{name}", 1);
+                    Assert.True(pixels.Where((_, i) => i % 4 != 3).Distinct().Count() > 8, $"{name}: there is nothing to see");
+                    if (!seen.TryAdd(name, pixels)) Assert.True(seen[name].SequenceEqual(pixels), $"{name} looks different while {choice.Name} is in use");
+                }
+            });
+        Assert.Equal(Choice.All.Count, seen.Count);
+    }
+
+    /// <summary>Otherwise the picture above it would get smaller and larger again with every choice.</summary>
+    [Fact]
+    public Task What_it_says_about_one_fits_into_one_line() => Ui.Run(() =>
+    {
+        var window = Settings();
+        var inside = Fitted(window);
+        Assert.Single(Choice.All.Select(choice =>
+        {
+            window.ThemePicker.Show(choice, 10);
+            inside.UpdateLayout();
+            return window.ThemePicker.Label.ActualHeight;
+        }).Distinct());
     });
 
     [Theory]
@@ -172,21 +232,18 @@ public class ThemeTests : TempFolder
     public Task The_samples_are_next_to_the_list_or_in_it(double text, bool beside) => Ui.RunWith(null, text, () =>
     {
         var window = Settings();
-        var inside = Ui.Inside(window);
-        inside.MaxHeight = double.PositiveInfinity; // as if it was scrolled all the way down
-        var size = Ui.Measure(inside, new Size(1536, double.PositiveInfinity), 1);
-        Ui.Fit(inside, (int)size.Width, (int)size.Height, 1);
+        var inside = Fitted(window);
         Ui.Draw(inside, $"text-{text * 100}-settings-all", 1);
 
         Assert.Equal(beside, window.ThemePicker.Beside);
-        Assert.InRange(size.Width, 546 * text - 1, 1536);
+        Assert.InRange(inside.ActualWidth, 546 * text - 1, 1536);
         var picker = new Rect(window.ThemePicker.TranslatePoint(new Point(), window.All), window.ThemePicker.RenderSize);
         Assert.Equal(beside ? 548 : 0, picker.X, 0.5);
         Assert.Equal(beside ? 0 : window.Rows.ActualHeight, picker.Y, 0.5);
         Assert.All(Samples(window), s =>
         {
             var sample = new Rect(s.TranslatePoint(new Point(), window.All), s.RenderSize);
-            Assert.True(picker.Contains(sample), $"{((Theme)s.Tag).Name}: {sample} in {picker}");
+            Assert.True(picker.Contains(sample), $"{((Choice)s.Tag).Name}: {sample} in {picker}");
             Assert.True(((FrameworkElement)s.Content).ActualWidth < s.ActualWidth, "There is no room between two samples");
         });
     });
@@ -200,6 +257,16 @@ public class ThemeTests : TempFolder
         Assert.Equal(Visibility.Collapsed, window.ThemePicker.Visibility);
         Assert.Equal(window.Rows.Width, window.All.Width);
     });
+
+    /// <summary>What is in it, as if it was scrolled all the way down.</summary>
+    private static FrameworkElement Fitted(SettingsWindow window)
+    {
+        var inside = Ui.Inside(window);
+        inside.MaxHeight = double.PositiveInfinity;
+        var size = Ui.Measure(inside, new Size(1536, double.PositiveInfinity), 1);
+        Ui.Fit(inside, (int)size.Width, (int)size.Height, 1);
+        return inside;
+    }
 
     private SettingsWindow Settings() => new(new SettingsStore(Path.Combine(Folder, "settings.json")), new StatsStore(Path.Combine(Folder, "stats.json")));
 }

@@ -75,7 +75,7 @@ internal sealed class LiftScene(Func<Moment?> ask, bool alone) : SceneView(ask, 
     {
         var (free, u) = (layout.Free, layout.Scale);
         double top = free.Y + Math.Round(Beam * u), high = free.Bottom - top, storey = high + Slab * u;
-        var theme = Look.Theme;
+        var theme = Scenes.Lift.Theme!;
 
         d.Box(Dark, free.X, free.Y, free.Width, free.Height);
         for (int floor = Math.Max(0, (int)Math.Floor(_floor.Value) - 1); floor <= Math.Min(Moment.Target, _floor.Value + 1.2); floor++)
@@ -92,7 +92,7 @@ internal sealed class LiftScene(Func<Moment?> ask, bool alone) : SceneView(ask, 
         }
 
         // The glass: where two doors meet, and where they go into the wall.
-        double line = Math.Max(2, Math.Round(6 * u));
+        double line = Math.Max(1, Math.Round(6 * u));
         d.Box(0x000000, seam - line, top, 2 * line, high, opacity: 0.45);
         d.Box(0x000000, free.X, top, line, high, opacity: 0.25);
 

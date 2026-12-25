@@ -82,7 +82,7 @@ internal partial class SettingsWindow : Window
         SoundSwitch.IsChecked = s.Sound;
         ShowCameraSwitch.IsChecked = s.ShowCamera;
         CameraPicker.SelectedItem = CameraPicker.Items.Cast<CameraInfo>().FirstOrDefault(c => c.Id == s.Camera, Automatic);
-        ThemePicker.Show(Themes.Named(s.Theme), s.Squats);
+        ThemePicker.Show(Choice.In(s), s.Squats);
         _showing = false;
     }
 
@@ -123,7 +123,7 @@ internal partial class SettingsWindow : Window
         if (!_showing && CameraPicker.SelectedItem is CameraInfo camera) _settings.Change(s => s.Camera = camera.Id);
     }
 
-    private void Theme_Picked(Theme theme) => _settings.Change(s => s.Theme = theme.Name);
+    private void Theme_Picked(Choice choice) => _settings.Change(choice.PutIn);
 
     private void Try_Click(object sender, RoutedEventArgs e) => TryWanted?.Invoke();
 }

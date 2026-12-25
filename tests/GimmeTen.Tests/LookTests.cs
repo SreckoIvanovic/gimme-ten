@@ -266,7 +266,7 @@ public class LookTests : TempFolder
     internal static IEnumerable<(string Name, System.Windows.FrameworkElement Inside)> Windows(string folder, double scale = 1)
     {
         var settings = new SettingsStore(Path.Combine(folder, "settings.json"), _ => { });
-        settings.Change(s => s.Theme = Look.AskTheme().Name);
+        settings.Change(s => (s.Scene, s.Theme) = (Look.AskScene().Name, Look.AskTheme().Name));
         var stats = new StatsStore(Path.Combine(folder, "stats.json"), _ => { });
         for (int i = 0; i < 11; i++) stats.Record(BreakOutcome.Completed, 10, DateTime.Now.AddDays(-i / 3));
         foreach (var (name, window) in new (string, System.Windows.Window)[]

@@ -7,6 +7,10 @@ namespace GimmeTen;
 /// <param name="Finished">All of them are done.</param>
 public readonly record struct Moment(int Done, int Target, double Depth, bool Ready, bool Finished)
 {
+    /// <summary>How deep a squat is that nobody does, but everybody can follow.</summary>
+    /// <param name="part">0 = it begins, 1 = it is over.</param>
+    public static double DepthOf(double part) => 1.15 * (1 - Math.Cos(2 * Math.PI * part)) / 2;
+
     /// <summary>Null when it is over: every scene leaves as it is then, whether all squats were done or not.</summary>
     public static Moment? Of(BreakSession session)
     {

@@ -89,6 +89,17 @@ internal abstract class SceneView : Drawn, IScene
         if (_still < 0.5) Draw();
     }
 
+    /// <summary>Everything is where it belongs at once, for a picture of it.</summary>
+    public void Settle()
+    {
+        if (Layout == null) return;
+        if (_ask() is { } moment) Moment = moment;
+        (_low.Target, Framed, Awake, Coming) = (Moment.Depth, FramesPicture ? 1 : 0, Moment.Ready ? 1 : 0, 1);
+        _low.Snap();
+        Step(0, moves: false);
+        Draw();
+    }
+
     /// <summary>Different whenever something has moved that only this scene knows about.</summary>
     protected virtual double Pose => 0;
 

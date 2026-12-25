@@ -258,6 +258,33 @@ public class SceneTests : TempFolder
         Assert.Equal("4 of 10", System.Windows.Automation.AutomationProperties.GetName(view));
     });
 
+    /// <summary>In the settings it comes in front of the last one, and shows what a squat does to it.</summary>
+    [Theory]
+    [MemberData(nameof(Names))]
+    public Task In_the_settings_it_does_one_squat(string name) => Ui.Run(() =>
+    {
+        const int width = 322, height = 284;
+        int landed = 0, frames = 0;
+        var shown = new SquattingScene(Scenes.Named(name), 10);
+        shown.Come(() => landed++);
+        Ui.Fit(shown, width, height, 1);
+        Assert.False(shown.IsIn);
+
+        var said = new List<string>();
+        for (; shown.Moves; frames++)
+        {
+            shown.Step(1 / 60.0);
+            Assert.True(shown.IsIn || landed == 0, "What is behind it can still be seen");
+            string now = System.Windows.Automation.AutomationProperties.GetName(shown.Child);
+            if (said.LastOrDefault() != now) said.Add(now);
+            if (Ui.Folder != null && frames % 24 == 0) Ui.Draw(shown, $"preview-{name}-{frames:000}", 1);
+            Assert.True(frames < 700, "It never comes to rest");
+        }
+        Assert.Equal(1, landed);
+        Assert.Equal(["6 of 10", "7 of 10"], said);
+        Assert.InRange(frames / 60.0, 6, 10);
+    });
+
     /// <summary>The card, the settings and the menu have the colours of the scene.</summary>
     [Theory]
     [MemberData(nameof(Names))]

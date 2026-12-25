@@ -2,7 +2,7 @@
 # in the settings. It fails if something doesn't go as it should. For about 20 seconds it covers the screen.
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [string]$Theme = 'Shutter', # for the break
+    [string]$Theme = 'Shutter', # for the break. All that the settings offer, so it may be a scene as well
     [string]$Pictures # a folder for pictures of the screen
 )
 $ErrorActionPreference = 'Stop'
@@ -64,8 +64,9 @@ function Test-Themes($Window) {
     foreach ($sample in $samples) {
         $name = $sample.Current.Name -replace '^Theme: '
         $sample.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        Start-Sleep 1 # until its blind has come down
-        $kept = (Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json).Theme
+        Start-Sleep -Milliseconds 1500 # until it has come all the way in
+        $kept = Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json
+        $kept = if ($kept.Scene -eq 'Blind') { $kept.Theme } else { $kept.Scene }
         if ($kept -ne $name) { throw "$name was chosen, but the settings say $kept." }
         Save-Screen "settings-$name"
     }
@@ -77,7 +78,7 @@ function Invoke-Part([string]$Name, [scriptblock]$Part) {
     "--- $Name"
     $script:data = Join-Path ([IO.Path]::GetTempPath()) "gimme-ten-$([guid]::NewGuid().ToString('n'))"
     New-Item -ItemType Directory $data | Out-Null
-    @{ Theme = $Theme } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
+    @{ Scene = $Theme; Theme = $Theme } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') # an unknown name means the usual one
     try { & $Part }
     finally {
         $script:log = Get-Content (Join-Path $data 'log.txt') -Encoding utf8
@@ -90,18 +91,19 @@ function Invoke-Part([string]$Name, [scriptblock]$Part) {
 Invoke-Part 'a break' {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $app = Start-App '--demo', '--mute'
-    for ($second = 1; -not $app.WaitForExit([int][Math]::Max(0, $second * 1000 - $clock.ElapsedMilliseconds)); $second++) {
+    # It starts after five seconds. How it comes over a real desktop can only be seen here, so there are more pictures of that.
+    for ($second = 5; -not $app.WaitForExit([int][Math]::Max(0, $second * 1000 - $clock.ElapsedMilliseconds)); $second += $(if ($second -lt 9) { 0.25 } else { 1 })) {
         if ($second -gt 100) {
             Stop-Process -Id $app.Id -Force
             throw 'The break did not end by itself.'
         }
-        if ($second -gt 6) { Save-Screen ('break-{0:00}' -f $second) } # it starts after five
+        Save-Screen ('break-{0:00.00}' -f $second)
     }
     if ($app.ExitCode -ne 0) { throw "The app ended with code $($app.ExitCode)." }
 }
 if (-not ($log -match 'Break ended: Completed, 3 squats')) { throw 'The break did not end with three squats.' }
 $expected = if ([Windows.Forms.SystemInformation]::HighContrast) { 'contrast' } else { $Theme }
-if (-not ($log -match "Theme: $expected$")) { throw "The theme of the break was not $expected." }
+if (-not ($log -match "(Scene|Theme): $expected$")) { throw "The theme of the break was not $expected." }
 
 Invoke-Part 'the windows' {
     $app = Start-App
