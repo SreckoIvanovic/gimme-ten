@@ -30,22 +30,27 @@ public static class Hands
 
     public struct Point { public int X, Y; }
     public struct Area { public int Left, Top, Right, Bottom; }
-    public struct Touch
+    public struct Pointer
     {
         public int Kind; public uint Id, Frame; public int Flags; public IntPtr Source, Target;
         public Point Pixel, Himetric, RawPixel, RawHimetric;
         public uint Time, History; public int Data; public uint Keys; public ulong Counter; public int Change;
-        public int TouchFlags, Mask; public Area Contact, RawContact; public uint Orientation, Pressure;
     }
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool InitializeTouchInjection(uint fingers, int look);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectTouchInput(uint fingers, [In] Touch[] touches);
-    public static void UseTouch() { if (!InitializeTouchInjection(1, 1)) throw new System.ComponentModel.Win32Exception(); }
+    public struct Touch { public Pointer Pointer; public int Flags, Mask; public Area Contact, RawContact; public uint Orientation, Pressure; }
+    public struct Input { public int Kind; public Touch Touch; }
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr CreateSyntheticPointerDevice(int kind, uint fingers, int look);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectSyntheticPointerInput(IntPtr device, [In] Input[] input, uint count);
+    private static IntPtr screen;
     /// <summary>One finger: 0x10006 puts it down, 0x20006 keeps it there and 0x40000 lifts it.</summary>
     public static void Finger(int x, int y, int flags)
     {
-        var touch = new Touch { Kind = 2, Flags = flags, Mask = 1, Pixel = new Point { X = x, Y = y } };
+        const int Touching = 2;
+        if (screen == IntPtr.Zero) screen = CreateSyntheticPointerDevice(Touching, 1, 1);
+        if (screen == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+        var touch = new Touch { Pointer = new Pointer { Kind = Touching, Flags = flags, Pixel = new Point { X = x, Y = y } }, Mask = 1 };
         touch.Contact = new Area { Left = x - 4, Top = y - 4, Right = x + 4, Bottom = y + 4 };
-        if (!InjectTouchInput(1, new[] { touch })) throw new System.ComponentModel.Win32Exception();
+        if (!InjectSyntheticPointerInput(screen, new[] { new Input { Kind = Touching, Touch = touch } }, 1))
+            throw new System.ComponentModel.Win32Exception();
     }
 }
 '@
