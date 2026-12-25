@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -35,6 +36,7 @@ public partial class App : Application
 
         Motion.ForcedOff = _options.NoAnimations;
         string folder = _options.DataFolder ?? DefaultFolder();
+        if (_options.After is { } process) WaitForEnd(process);
         if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne(_options.DataFolder)) { Shutdown(); return; }
 
         Log.Start(folder);
@@ -77,8 +79,28 @@ public partial class App : Application
         _controller.Tray.SettingsWanted += ShowSettings;
         ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
         _controller.Start();
+        // Otherwise an app that hung once would be gone until the next sign-in. But if it hangs again, it had better stay away.
+        if (_options.After == null) BreakController.Closing += StartAgain;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateLook); // maybe a contrast theme
         if (!_settings.Current.Welcomed) Welcome();
+    }
+
+    private static void StartAgain()
+    {
+        var start = new ProcessStartInfo(Environment.ProcessPath!);
+        foreach (string arg in Environment.GetCommandLineArgs().Skip(1).Append($"--after={Environment.ProcessId}")) start.ArgumentList.Add(arg);
+        Process.Start(start)?.Dispose();
+    }
+
+    /// <summary>There can only be one, and the last one is just being closed.</summary>
+    private static void WaitForEnd(int process)
+    {
+        try
+        {
+            using var last = Process.GetProcessById(process);
+            last.WaitForExit(10_000);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // it's gone already
     }
 
     /// <summary>An open window follows at once, but a break ends in the colours it began with.</summary>

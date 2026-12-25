@@ -22,14 +22,18 @@ public sealed record AppOptions
     /// <summary>Opens the window for trying out the camera.</summary>
     public bool CameraCheck { get; init; }
     public bool Mute { get; init; }
-    /// <summary>With --demo: freezes the app in the middle of the break, to see that the cover goes away anyway.</summary>
+    /// <summary>Freezes the app in the middle of a break, to see that the cover goes away anyway.</summary>
     public bool Hang { get; init; }
-    /// <summary>With --demo: from the middle of the break on, something goes wrong in every frame. The cover has to go away then too.</summary>
+    /// <summary>From the middle of a break on, something goes wrong in every frame. The cover has to go away then too.</summary>
     public bool Fail { get; init; }
     /// <summary>As if animations were turned off in Windows.</summary>
     public bool NoAnimations { get; init; }
     /// <summary>Keeps settings, statistics and the log in this folder instead of the usual one.</summary>
     public string? DataFolder { get; init; }
+    /// <summary>
+    /// Not for development: this is how the app starts itself again after it hung. It holds the id of the process that is about to end.
+    /// </summary>
+    public int? After { get; init; }
     public IReadOnlyList<string> Unknown { get; init; } = [];
 
     public static AppOptions Parse(IReadOnlyList<string> args)
@@ -58,6 +62,7 @@ public sealed record AppOptions
                     if (value == null) i++;
                     options = options with { DataFolder = folder };
                     break;
+                case "--after" when int.TryParse(value, out int process): options = options with { After = process }; break;
                 default: unknown.Add(args[i]); break;
             }
         }

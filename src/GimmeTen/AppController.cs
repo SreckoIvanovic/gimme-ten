@@ -155,6 +155,8 @@ internal sealed class AppController : IDisposable
         var plan = new BreakPlan(squats, count ? today : null, settings.ShowCamera && real,
             () => HeadSources.Create(_options.NoCamera, settings.Camera, settings.LastGoodCamera))
         {
+            Hang = _options.Hang,
+            Fail = _options.Fail,
             Record = settings.RecordBreaks ? _recordings.Save : null,
         };
         var run = _break = new BreakController(plan, _sounds);

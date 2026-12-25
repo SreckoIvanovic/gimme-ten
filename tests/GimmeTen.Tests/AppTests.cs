@@ -54,6 +54,58 @@ public class HangingAppTests : TempFolder
     }
 }
 
+public class HangingAllDayTests : TempFolder
+{
+    [Fact]
+    public async Task An_app_that_hangs_starts_again()
+    {
+        using var app = await HangInABreak(Folder);
+
+        await Until(() => Starts(app) == 2);
+
+        // The new one works: it still opens its settings for the next copy.
+        await app.PressInSettings("Try 3 squats");
+        await Until(() => app.Log.Count(l => l.Text == "Break: 3 squats") == 2);
+    }
+
+    internal static int Starts(HiddenApp app) => app.Log.Count(l => l.Text.StartsWith("Started (pid "));
+
+    /// <summary>As it runs all day, and not only for one break.</summary>
+    internal static async Task<HiddenApp> HangInABreak(string folder, params string[] switches)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "{ \"Welcomed\": true }");
+        var app = new HiddenApp(folder, ["--no-camera", "--hang", .. switches]);
+        try
+        {
+            await app.Wrote("Started (pid "); // or the other copy could be the first one
+            await app.PressInSettings("Try 3 squats");
+            Assert.NotEqual(0, await app.Ended());
+            return app;
+        }
+        catch { app.Dispose(); throw; }
+    }
+
+    private static async Task Until(Func<bool> happened)
+    {
+        for (int i = 0; i < 100 && !happened(); i++) await Task.Delay(100);
+        Assert.True(happened());
+    }
+}
+
+public class HangingAgainTests : TempFolder
+{
+    [Fact]
+    public async Task An_app_that_hangs_a_second_time_stays_away()
+    {
+        using var app = await HangingAllDayTests.HangInABreak(Folder, "--after=999999999");
+
+        await Task.Delay(3000);
+
+        Assert.Equal(1, HangingAllDayTests.Starts(app));
+    }
+}
+
 public class FailingAppTests : TempFolder
 {
     [Fact]

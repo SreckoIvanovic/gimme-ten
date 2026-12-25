@@ -36,7 +36,8 @@ internal sealed class BreakController
     private static readonly Watchdog Dog = new(HangSeconds, BreakSession.MaxSeconds + 30, reason =>
     {
         Log.Write("Watchdog: " + reason + ". Closing the app.");
-        Process.GetCurrentProcess().Kill();
+        try { Closing?.Invoke(); }
+        finally { Process.GetCurrentProcess().Kill(); }
     });
 
     private readonly BreakPlan _plan;
@@ -77,6 +78,9 @@ internal sealed class BreakController
         };
         _session.Finished += OnFinished;
     }
+
+    /// <summary>The watchdog is about to end this process. Raised on its thread, because the one of the windows is what hangs.</summary>
+    public static event Action? Closing;
 
     /// <summary>The cover is gone, the camera is off or about to be.</summary>
     public event Action<BreakResult>? Ended;

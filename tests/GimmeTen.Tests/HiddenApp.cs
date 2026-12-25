@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Automation;
 
 namespace GimmeTen.Tests;
 
@@ -13,9 +14,10 @@ namespace GimmeTen.Tests;
 /// </summary>
 internal sealed class HiddenApp : IDisposable
 {
+    private readonly string _name = "GimmeTen" + Guid.NewGuid().ToString("N")[..12];
     private readonly IntPtr _desktop;
     private readonly Process _app;
-    private readonly string _folder;
+    private readonly string _folder, _command;
 
     /// <param name="folder">For its settings, its statistics and its log.</param>
     /// <param name="switches">See <see cref="AppOptions"/>.</param>
@@ -25,21 +27,58 @@ internal sealed class HiddenApp : IDisposable
         if (options.NoCamera == null || options.Unknown.Count > 0) throw new ArgumentException("this could open the camera");
 
         Directory.CreateDirectory(_folder = folder);
-        string name = "GimmeTen" + Guid.NewGuid().ToString("N")[..12], program = Path.Combine(AppContext.BaseDirectory, "GimmeTen.exe");
-        _desktop = CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, GenericAll, IntPtr.Zero);
+        _command = $"\"{Path.Combine(AppContext.BaseDirectory, "GimmeTen.exe")}\" {string.Join(' ', switches)} --mute --data \"{folder}\"";
+        _desktop = CreateDesktop(_name, IntPtr.Zero, IntPtr.Zero, 0, GenericAll, IntPtr.Zero);
         if (_desktop == IntPtr.Zero) throw new Win32Exception();
-        var start = new STARTUPINFO { Size = Marshal.SizeOf<STARTUPINFO>(), Desktop = @"WinSta0\" + name };
-        var command = new StringBuilder($"\"{program}\" {string.Join(' ', switches)} --mute --data \"{folder}\"");
-        if (!CreateProcess(null, command, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref start, out var started))
-        {
-            var problem = new Win32Exception();
-            CloseDesktop(_desktop);
-            throw problem;
-        }
-        _app = Process.GetProcessById(started.ProcessId);
-        _ = _app.SafeHandle; // without this there is no exit code later
+        try { _app = Start(); }
+        catch { CloseDesktop(_desktop); throw; }
+    }
+
+    private Process Start()
+    {
+        var start = new STARTUPINFO { Size = Marshal.SizeOf<STARTUPINFO>(), Desktop = @"WinSta0\" + _name };
+        if (!CreateProcess(null, new StringBuilder(_command), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref start, out var started)) throw new Win32Exception();
+        var process = Process.GetProcessById(started.ProcessId);
+        _ = process.SafeHandle; // without this there is no exit code later
         CloseHandle(started.Process);
         CloseHandle(started.Thread);
+        return process;
+    }
+
+    /// <summary>Starts it a second time, which opens the settings of the first one, and presses a button in there.</summary>
+    public async Task PressInSettings(string button)
+    {
+        using (var second = Start()) await second.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await There(() =>
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 20; Thread.Sleep(100))
+            {
+                var window = FindWindow(null, "Gimme Ten settings");
+                if (window == IntPtr.Zero || !IsWindowVisible(window)) continue;
+                if (AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, button)) is not { } found) continue;
+                ((InvokePattern)found.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                return;
+            }
+            throw new TimeoutException($"There is no \"{button}\" in the settings.");
+        });
+    }
+
+    /// <summary>On a thread that belongs to its desktop. The windows of one desktop don't exist for another.</summary>
+    private Task There(Action action)
+    {
+        var done = new TaskCompletionSource();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                if (!SetThreadDesktop(_desktop)) throw new Win32Exception();
+                action();
+                done.SetResult();
+            }
+            catch (Exception ex) { done.SetException(ex); }
+        }) { IsBackground = true };
+        thread.Start();
+        return done.Task;
     }
 
     /// <summary>What it has written into its log until now.</summary>
@@ -62,7 +101,7 @@ internal sealed class HiddenApp : IDisposable
     {
         for (var clock = Stopwatch.StartNew(); ; await Task.Delay(100))
         {
-            bool over = _app.HasExited || clock.Elapsed.TotalSeconds > seconds;
+            bool over = clock.Elapsed.TotalSeconds > (_app.HasExited ? 5 : seconds); // the last words come a moment later, or from the next copy
             if (Log.FirstOrDefault(l => l.Text.StartsWith(text)) is { Text: not null } line) return line.At;
             if (over) throw new InvalidOperationException($"\"{text}\" is not in the log:\n" + string.Join('\n', Log.Select(l => $"{l.At:HH:mm:ss.fff} {l.Text}")));
         }
@@ -81,6 +120,18 @@ internal sealed class HiddenApp : IDisposable
         if (!_app.HasExited) _app.Kill();
         _app.WaitForExit();
         _app.Dispose();
+        // It may have started itself again.
+        foreach (var (_, text) in Log.Where(l => l.Text.StartsWith("Started (pid ")))
+        {
+            try
+            {
+                using var other = Process.GetProcessById(int.Parse(text["Started (pid ".Length..text.IndexOf(')')]));
+                if (other.MainModule?.FileName != Path.Combine(AppContext.BaseDirectory, "GimmeTen.exe")) continue; // the number belongs to somebody else now
+                other.Kill();
+                other.WaitForExit();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception) { } // it's gone
+        }
         CloseDesktop(_desktop);
     }
 
@@ -102,6 +153,9 @@ internal sealed class HiddenApp : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
     [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetThreadDesktop(IntPtr desktop);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? kind, string? title);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateProcess(string? program, StringBuilder command, IntPtr processSecurity, IntPtr threadSecurity, bool inherit, uint flags,
         IntPtr environment, string? folder, ref STARTUPINFO start, out PROCESS_INFORMATION process);

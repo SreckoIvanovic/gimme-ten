@@ -109,7 +109,8 @@ exactly what the counter saw, so it helps a lot in an [issue](https://github.com
   ([sensor activity](src/GimmeTen/Services/CameraWatch.cs)) at the moment. It opens neither of them for that.
 - **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
 - **If something goes wrong:** the break ends at once, and the cover goes away. If the app hangs, a watchdog on its own thread closes it after
-  ten seconds, and the cover with it. No break takes longer than five minutes.
+  ten seconds, and the cover with it. Then the app starts again, but if it hangs once more, it stays closed. No break takes longer than
+  five minutes.
 
 ## Build from source
 
