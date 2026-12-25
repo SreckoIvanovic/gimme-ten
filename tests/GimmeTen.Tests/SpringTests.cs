@@ -92,3 +92,62 @@ public class SpringTests
         Assert.True(s.Settled);
     }
 }
+
+public class SlideTests
+{
+    private const double Frame = 1.0 / 60;
+
+    private static double SecondsUntil(Slide slide, Func<Slide, bool> reached, Action<double>? everyFrame = null)
+    {
+        double seconds = 0;
+        while (!reached(slide) && seconds < 5)
+        {
+            slide.Step(Frame);
+            seconds += Frame;
+            everyFrame?.Invoke(slide.Y);
+        }
+        return seconds;
+    }
+
+    [Theory]
+    [InlineData(768)]
+    [InlineData(1080)]
+    [InlineData(2160)]
+    public void Comes_down_within_a_second_and_stays_there(int height)
+    {
+        var slide = new Slide(height);
+        double last = slide.Y;
+        Assert.Equal(-height, last);
+
+        Assert.InRange(SecondsUntil(slide, s => s.IsDown, y => { Assert.True(y >= last); last = y; }), 0.3, 1);
+
+        for (int i = 0; i < 120; i++) { slide.Step(Frame); Assert.Equal(0, slide.Y); }
+    }
+
+    [Fact]
+    public void Goes_up_and_out_of_sight()
+    {
+        var slide = new Slide(1080);
+        SecondsUntil(slide, s => s.IsDown);
+        Assert.False(slide.IsUp);
+
+        slide.GoUp();
+
+        Assert.InRange(SecondsUntil(slide, s => s.IsUp), 0.3, 1.2);
+        Assert.True(slide.Y <= -1080);
+    }
+
+    [Fact]
+    public void Turns_around_without_a_jump_when_it_is_skipped_on_the_way_down()
+    {
+        var slide = new Slide(1080);
+        for (int i = 0; i < 12; i++) slide.Step(Frame);
+        double last = slide.Y;
+        Assert.InRange(last, -1000, -100);
+
+        slide.GoUp();
+
+        Assert.InRange(SecondsUntil(slide, s => s.IsUp, y => { Assert.InRange(Math.Abs(y - last), 0, 90); last = y; }), 0.2, 1.2);
+        Assert.False(slide.IsDown);
+    }
+}

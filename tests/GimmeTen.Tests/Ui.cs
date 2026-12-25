@@ -82,6 +82,31 @@ internal static class Ui
         icon.Save(Path.Combine(Folder, name + ".png"));
     }
 
+    /// <summary>A stand-in for whatever is on the screen before a break.</summary>
+    public static ImageSource Desktop(int width, int height)
+    {
+        var visual = new DrawingVisual();
+        using (var d = visual.RenderOpen())
+        {
+            Brush Paint(string colour) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour));
+            double u = height / 720.0;
+            void Box(string colour, double x, double y, double w, double h, double r = 0) => d.DrawRoundedRectangle(Paint(colour), null, new Rect(x * u, y * u, w * u, h * u), r * u, r * u);
+            d.DrawRectangle(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#8FA9B8"), (Color)ColorConverter.ConvertFromString("#D9CDBB"), 60), null, new Rect(0, 0, width, height));
+            Box("#30000000", 146, 46, 900, 580, 10);                                                    // a window with a document
+            Box("#FBFAF7", 140, 40, 900, 580, 8);
+            Box("#E9E6DF", 140, 40, 900, 34, 8);
+            foreach (int i in new[] { 0, 1, 2 }) Box("#C9C4B9", 984 - i * 26, 52, 10, 10, 2);
+            Box("#4A4F52", 230, 112, 330, 20, 3);
+            var lines = new Random(4);
+            for (int i = 0; i < 17; i++) if (i % 6 != 5) Box("#BDB9B0", 230, 158 + i * 26, i % 6 == 4 ? 260 : 640 + lines.Next(80), 8, 2);
+            Box("#EFECE6", 0, 672, width / u, 48);                                                       // the taskbar
+            for (int i = 0; i < 6; i++) Box(new[] { "#3C6E8F", "#B5803C", "#5C8A64", "#8D5B7A", "#4A4F52", "#A85B4A" }[i], width / u / 2 - 150 + i * 50, 684, 24, 24, 6);
+        }
+        var picture = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(visual);
+        return picture;
+    }
+
     /// <summary>A stand-in for the camera picture: a drawn person whose head is where the numbers say.</summary>
     public static CameraPicture Room(HeadSample sample)
     {

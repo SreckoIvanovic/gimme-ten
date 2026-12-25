@@ -164,6 +164,7 @@ public class LookTests : TempFolder
     {
         var settings = new SettingsStore(Path.Combine(Folder, "settings.json"), _ => { });
         var stats = new StatsStore(Path.Combine(Folder, "stats.json"), _ => { });
+        for (int i = 0; i < 11; i++) stats.Record(BreakOutcome.Completed, 10, DateTime.Now.AddDays(-i / 3));
         foreach (double scale in new[] { 1, 1.5 })
         {
             foreach (var (name, window) in new (string, System.Windows.Window)[]

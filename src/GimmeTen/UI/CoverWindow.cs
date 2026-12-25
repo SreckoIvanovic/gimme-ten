@@ -13,16 +13,14 @@ internal sealed class CoverWindow : Window
 {
     private readonly Int32Rect _screen;    // physical pixels
     private readonly FrameworkElement _view;
-    private readonly bool _slides;
-    private readonly Spring _y;
+    private readonly Slide? _slide;        // without it, it appears in place
     private IntPtr _hwnd;
     private bool _leaving, _mayClose;
 
     /// <param name="slides">False: appears in place instead of coming down.</param>
     public CoverWindow(Int32Rect screen, FrameworkElement view, bool slides)
     {
-        (_screen, _view, _slides) = (screen, view, slides);
-        _y = new Spring(slides ? -screen.Height : 0) { Target = 0, Stiffness = 95, Damping = 16.5 };
+        (_screen, _view, _slide) = (screen, view, slides ? new Slide(screen.Height) : null);
 
         Title = "Gimme Ten";
         WindowStyle = WindowStyle.None;
@@ -32,7 +30,6 @@ internal sealed class CoverWindow : Window
         ShowActivated = false; // taking the keyboard is done with more force, see BreakController
         Topmost = true;
         Background = Look.Named("Room");
-        IsDown = !slides;
         if (!slides) view.Opacity = 0;
         Content = view;
         PreviewKeyDown += (_, e) => e.Handled = !TakesKeys;
@@ -48,7 +45,7 @@ internal sealed class CoverWindow : Window
     public bool TakesKeys { get; set; }
 
     /// <summary>It has reached the bottom of the screen.</summary>
-    public bool IsDown { get; private set; }
+    public bool IsDown => _slide?.IsDown ?? true;
 
     /// <summary>It is up again and closed.</summary>
     public bool Gone { get; private set; }
@@ -68,9 +65,7 @@ internal sealed class CoverWindow : Window
     {
         if (_leaving) return;
         _leaving = true;
-        _y.Target = -_screen.Height * 1.02;
-        _y.Stiffness = 120;
-        _y.Damping = 24;
+        _slide?.GoUp();
     }
 
     /// <summary>One frame of the movement.</summary>
@@ -78,16 +73,16 @@ internal sealed class CoverWindow : Window
     public void Step(double dt, bool stay = false)
     {
         if (Gone) return;
-        if (!_slides)
+        if (_slide == null)
         {
             _view.Opacity = Math.Clamp(_view.Opacity + (_leaving ? -dt : dt) / 0.2, 0, 1);
             if (_leaving && !stay && _view.Opacity <= 0) CloseNow();
             return;
         }
-        if (_y.Settled && !_leaving) { if (_y.Value != 0) { _y.Snap(); Place(); } return; }
-        _y.Step(dt);
-        Place();
-        if (_leaving && !stay && _y.Value <= -_screen.Height) CloseNow();
+        double before = _slide.Y;
+        _slide.Step(dt);
+        if (_slide.Y != before) Place();
+        if (_slide.IsUp && !stay) CloseNow();
     }
 
     /// <summary>At once, without a movement: the screen is being locked or the app is closing.</summary>
@@ -108,9 +103,7 @@ internal sealed class CoverWindow : Window
     private void Place()
     {
         if (Gone) return;
-        // The rail lands on the bottom edge and stays there, however far the spring still swings.
-        if (_y.Value >= -0.5) IsDown = true;
-        double y = IsDown && !_leaving ? 0 : Math.Min(0, _y.Value);
-        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, _screen.X, _screen.Y + (int)Math.Round(y), _screen.Width, _screen.Height, NativeMethods.SWP_NOACTIVATE);
+        int y = (int)Math.Round(_slide?.Y ?? 0);
+        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, _screen.X, _screen.Y + y, _screen.Width, _screen.Height, NativeMethods.SWP_NOACTIVATE);
     }
 }
