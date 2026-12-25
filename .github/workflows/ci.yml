@@ -89,12 +89,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-2022] # the older one is close to Windows 10
-        part: [All day long, From installing to removing, As a package for the Store, When the screen changes, Every theme]
+        part: [All day long, From installing to removing, As a package for the Store, When the screen changes, When the colours change, Every theme]
         include:
           - { part: All day long, run: ./tools/try-schedule.ps1 -Exe publish/GimmeTen.exe }
           - { part: From installing to removing, run: ./tools/try-install.ps1 }
           - { part: As a package for the Store, run: ./tools/try-package.ps1 }
           - { part: When the screen changes, run: ./tools/try-screens.ps1 -Exe publish/GimmeTen.exe -Theme $env:THEME }
+          - { part: When the colours change, run: ./tools/try-colours.ps1 -Exe publish/GimmeTen.exe }
           - { part: Every theme, run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe }
         exclude:
           - { part: Every theme, os: windows-latest } # the jobs above do that

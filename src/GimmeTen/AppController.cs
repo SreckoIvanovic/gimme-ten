@@ -166,6 +166,7 @@ internal sealed class AppController : IDisposable
         run.Ended += async result =>
         {
             _break = null;
+            UI.Look.Update(); // Windows may have got other colours meanwhile, and the settings may be open
             _scheduler.BreakEnded();
             if (count) _stats.Record(result.Outcome, result.Squats, DateTime.Now);
             if (result.Outcome == BreakOutcome.Completed && result.Camera.Length > 0 && result.Camera != _settings.Current.LastGoodCamera)
