@@ -48,6 +48,7 @@ internal sealed class BreakController
     private Task _cameraOff = Task.CompletedTask;
     private double _last, _nextFocus;
     private bool _focused, _cameraReleased, _uncovered, _ended;
+    private BreakHint _hint;
 
     public BreakController(BreakPlan plan, Sounds sounds)
     {
@@ -56,7 +57,11 @@ internal sealed class BreakController
         _camera = plan.Camera();
         _before = NativeMethods.GetForegroundWindow();
         _session.BecameReady += sounds.Ready;
-        _session.Counted += n => { if (n < _session.Target) sounds.Count(n, _session.Target); };
+        _session.Counted += n =>
+        {
+            Log.Write($"{_last:0.0} s: squat {n}");
+            if (n < _session.Target) sounds.Count(n, _session.Target);
+        };
         _session.Finished += OnFinished;
     }
 
@@ -177,6 +182,7 @@ internal sealed class BreakController
 
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
         _session.Tick(now);
+        if (_session.Hint != _hint) Log.Write($"{now:0.0} s: {_hint = _session.Hint}"); // where people get stuck
         _view.Refresh(dt, _skip.Progress);
         foreach (var count in _counts) count.Refresh(_session);
 
