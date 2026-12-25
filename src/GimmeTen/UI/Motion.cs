@@ -8,5 +8,8 @@ internal static class Motion
     /// <summary>For trying out how the app looks without animations.</summary>
     public static bool ForcedOff { get; set; }
 
-    public static bool On => !ForcedOff && SystemParameters.ClientAreaAnimation;
+    /// <summary>Tests replace this. On a server, Windows has it turned off.</summary>
+    public static Func<bool> Ask { get; set; } = () => SystemParameters.ClientAreaAnimation;
+
+    public static bool On => !ForcedOff && Ask();
 }

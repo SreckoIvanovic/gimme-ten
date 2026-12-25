@@ -25,7 +25,7 @@ internal static class Ui
             app.Resources = new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Styles.xaml", UriKind.Relative) }; // as in App.xaml
             Look.AskTime = () => new DateTime(2026, 12, 25, 9, 30, 0);
             Look.AskScreen = () => new Size(1536, 816); // a laptop, without its taskbar
-            (Look.AskContrast, Look.AskTextScale) = (() => null, () => 1);
+            (Look.AskContrast, Look.AskTextScale, Motion.Ask) = (() => null, () => 1, () => true);
             ready.SetResult(Dispatcher.CurrentDispatcher);
             Dispatcher.Run();
         }) { IsBackground = true };
