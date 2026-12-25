@@ -3,7 +3,6 @@
 param([string]$Pictures) # a folder for pictures of the screen
 if (-not $env:CI) { throw 'This would trust a certificate and install the package.' }
 . "$PSScriptRoot/checks.ps1"
-Add-Type -AssemblyName WindowsBase
 $root = Split-Path $PSScriptRoot
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -45,17 +44,6 @@ function Start-Packaged([string]$Switches) {
     $app
 }
 function Invoke-Button($Window, [string]$Name) { (Find-Part $Window $Name)[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-# A question that Windows asks is in no list of windows, but always in the middle of the screen.
-function Invoke-Answer([string]$Name) {
-    $part = [Windows.Automation.AutomationElement]::FromPoint((New-Object Windows.Point ([Native.Windows]::GetSystemMetrics(0) / 2), ([Native.Windows]::GetSystemMetrics(1) / 2)))
-    $wanted = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $Name
-    while ($part) {
-        "  in $($part.Current.ClassName) '$($part.Current.Name)'"
-        if ($answer = $part.FindFirst('Descendants', $wanted)) { $answer.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
-        $part = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($part)
-    }
-    throw "There is no '$Name' in the middle of the screen."
-}
 
 # On a server nobody has said yet whether apps may use a camera at all, and that counts as a no. This one has no camera, but Windows
 # shall ask about it like it does at home.
@@ -78,7 +66,11 @@ try {
         Wait-Seconds 3
         Save-Screen 'package-camera'
         Assert (-not (Measure-Log 'Break: ')) 'The break has begun before the question was answered.'
-        Invoke-Answer 'Yes'
+        # Windows hides its question from other programs, but not from the keyboard. At first "No" is marked.
+        [Windows.Forms.SendKeys]::SendWait('{TAB}')
+        Start-Sleep 1
+        Save-Screen 'package-camera-yes'
+        [Windows.Forms.SendKeys]::SendWait('{ENTER}')
         Wait-Log 'Asked for the camera, now it is Allowed' 10
     }
     Wait-Log 'Break ended: Completed, 3 squats' 40
