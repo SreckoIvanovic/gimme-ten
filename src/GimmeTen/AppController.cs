@@ -28,6 +28,7 @@ internal sealed class AppController : IDisposable
     private Busy? _reason;
     private (SchedulerState State, Busy? Reason) _logged;
     private int _looks;
+    private bool _watches;
 
     public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds, BreakRecordings recordings)
     {
@@ -79,9 +80,13 @@ internal sealed class AppController : IDisposable
     {
         if (_break == null && _scheduler.State == SchedulerState.OnBreak) _scheduler.BreakEnded(); // it couldn't even begin
         bool wait = _settings.Current.WaitWhileBusy;
-        if (_looks++ % LooksBetweenBusy == 0 && _break == null && wait) _busy.Look();
+        if (_looks++ % LooksBetweenBusy == 0 && _break == null) _busy.Look();
         _reason = wait ? _busy.Reason : null;
-        switch (_scheduler.Look(_activity.Look(_reason != null)))
+        var now = _activity.Look(_reason != null, _busy.Watching);
+        bool watches = now is { Watching: true, Busy: false } && now.Idle >= BreakScheduler.NaturalBreak;
+        if (watches && !_watches) Log.Write("Nobody touches anything, but a video is playing");
+        _watches = watches;
+        switch (_scheduler.Look(now))
         {
             case SchedulerAction.ShowCard:
                 _card = new WarningCard(_settings.Current.Squats, _scheduler.CanPostpone);

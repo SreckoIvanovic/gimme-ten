@@ -174,6 +174,12 @@ internal static class NativeMethods
     /// <summary>Nobody touches the mouse while squatting, but the screen has to stay on.</summary>
     public static void KeepScreenOn(bool on) => SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
 
+    private const int SystemExecutionState = 16;
+    [DllImport("powrprof.dll")] private static extern int CallNtPowerInformation(int what, IntPtr input, int inputSize, out uint answer, int size);
+    /// <summary>Whether any program has asked for that.</summary>
+    public static bool ScreenIsKeptOn =>
+        CallNtPowerInformation(SystemExecutionState, IntPtr.Zero, 0, out uint state, sizeof(uint)) == 0 && (state & ES_DISPLAY_REQUIRED) != 0;
+
     [DllImport("psapi.dll")] private static extern bool EmptyWorkingSet(IntPtr process);
     /// <summary>A break draws on whole screens, which takes far more memory than waiting for the next one. Until then others can have it.</summary>
     public static void GiveMemoryBack()

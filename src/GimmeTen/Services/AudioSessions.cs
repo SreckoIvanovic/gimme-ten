@@ -3,21 +3,26 @@ using System.Runtime.InteropServices;
 namespace GimmeTen.Services;
 
 /// <summary>
-/// Which programs are recording from a microphone right now. This asks Windows for its list of audio sessions, the one the
-/// volume mixer shows for sound going out. The microphone itself is never opened.
+/// Which programs are recording from a microphone or playing sound right now. This asks Windows for its lists of audio sessions,
+/// like the volume mixer does. The microphone itself is never opened.
 /// </summary>
-internal static class Microphone
+internal static class AudioSessions
 {
-    private const int Capture = 1;          // eCapture: microphones, not speakers
+    private const int Render = 0, Capture = 1; // eRender: speakers, eCapture: microphones
     private const uint ActiveDevices = 1;   // DEVICE_STATE_ACTIVE
     private const uint InProcess = 1;       // CLSCTX_INPROC_SERVER
-    private const int Recording = 1;        // AudioSessionStateActive
+    private const int Active = 1;           // AudioSessionStateActive
 
     /// <summary>Process ids. An app that is only open but not recording is not among them.</summary>
-    public static IReadOnlyCollection<int> Users()
+    public static IReadOnlyCollection<int> Recording() => Users(Capture);
+
+    /// <summary>Process ids.</summary>
+    public static IReadOnlyCollection<int> Playing() => Users(Render);
+
+    private static IReadOnlyCollection<int> Users(int direction)
     {
         using var enumerator = new Com<IMMDeviceEnumerator>(new MMDeviceEnumerator());
-        using var devices = new Com<IMMDeviceCollection>(enumerator.Object.EnumAudioEndpoints(Capture, ActiveDevices));
+        using var devices = new Com<IMMDeviceCollection>(enumerator.Object.EnumAudioEndpoints(direction, ActiveDevices));
         return Each((int)devices.Object.GetCount(), (d, users) =>
         {
             using var device = new Com<IMMDevice>(devices.Object.Item((uint)d));
@@ -26,12 +31,12 @@ internal static class Microphone
             for (int s = 0; s < sessions.Object.GetCount(); s++)
             {
                 using var session = new Com<IAudioSessionControl2>(sessions.Object.GetSession(s));
-                if (session.Object.GetState() == Recording) users.Add((int)session.Object.GetProcessId());
+                if (session.Object.GetState() == Active) users.Add((int)session.Object.GetProcessId());
             }
         });
     }
 
-    /// <summary>One microphone that can't answer, maybe because it is just being unplugged, doesn't hide what the others say.</summary>
+    /// <summary>One device that can't answer, maybe because it is just being unplugged, doesn't hide what the others say.</summary>
     internal static IReadOnlyCollection<int> Each(int devices, Action<int, HashSet<int>> ask)
     {
         var users = new HashSet<int>();

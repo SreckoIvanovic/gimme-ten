@@ -4,7 +4,8 @@ namespace GimmeTen;
 /// <param name="Now">Time that also runs while the computer sleeps.</param>
 /// <param name="Idle">Since the last touch of the mouse or the keyboard.</param>
 /// <param name="Busy">A call, or something that fills the screen.</param>
-public readonly record struct Activity(TimeSpan Now, TimeSpan Idle, bool Locked, bool Busy);
+/// <param name="Watching">A video is playing somewhere.</param>
+public readonly record struct Activity(TimeSpan Now, TimeSpan Idle, bool Locked, bool Busy, bool Watching = false);
 
 public enum SchedulerAction { None, ShowCard, HideCard, StartBreak }
 
@@ -27,12 +28,14 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
     /// and if it doesn't come it was a natural break.
     /// </summary>
     public static readonly TimeSpan MaybeAway = TimeSpan.FromMinutes(2);
+    /// <summary>Longer than that nobody watches without touching anything. The video just goes on.</summary>
+    public static readonly TimeSpan LongestVideo = TimeSpan.FromHours(3);
     /// <summary>A gap this long between two looks means that the computer was asleep.</summary>
     private static readonly TimeSpan Slept = TimeSpan.FromMinutes(1);
 
     private TimeSpan _interval = interval;
     private TimeSpan _left = interval;      // time at the computer until the break
-    private TimeSpan? _last, _lastBusy, _pausedUntil;
+    private TimeSpan? _last, _lastBusy, _lastWatched, _pausedUntil;
     private TimeSpan _away;                 // locked or asleep, without a stop
     private TimeSpan _cardEnds, _afterBusy;
     private bool _postponed, _busy;
@@ -69,12 +72,15 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
 
         if (_busy && !a.Busy) _lastBusy = a.Now;
         _busy = a.Busy;
+        if (a.Watching && a.Idle < LongestVideo) _lastWatched = a.Now;
 
         bool asleep = passed > Slept;
         _away = a.Locked || asleep ? _away + passed : TimeSpan.Zero;
         // Nobody touches anything during a film or while listening in a call, but they are still sitting there.
         var idle = a.Busy ? TimeSpan.Zero : _lastBusy is { } busy ? Min(a.Idle, a.Now - busy) : a.Idle;
-        if (_away >= NaturalBreak || idle >= NaturalBreak)
+        // The same with a video in a window. But that one may also be playing in an empty room, so the break waits for a touch.
+        var gone = _lastWatched is { } watched ? Min(idle, a.Now - watched) : idle;
+        if (_away >= NaturalBreak || gone >= NaturalBreak)
         {
             bool card = State == SchedulerState.Card;
             StartOver();

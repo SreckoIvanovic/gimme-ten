@@ -17,16 +17,18 @@ public class BreakSchedulerTests
         /// <summary>Works for a while; with <paramref name="until"/>, stops as soon as that happens.</summary>
         public Desk Work(double minutes, bool busy = false, SchedulerAction? until = null) => Go(minutes, true, false, busy, until);
         public Desk Away(double minutes, bool busy = false) => Go(minutes, false, false, busy);
+        /// <summary>Nothing is touched while a video is playing.</summary>
+        public Desk Watch(double minutes, bool locked = false) => Go(minutes, false, locked, false, watching: true);
         public Desk Lock(double minutes) => Go(minutes, false, true, false);
         public Desk Sleep(double minutes) { Now += TimeSpan.FromMinutes(minutes); return this; }
 
-        private Desk Go(double minutes, bool touching, bool locked, bool busy, SchedulerAction? until = null)
+        private Desk Go(double minutes, bool touching, bool locked, bool busy, SchedulerAction? until = null, bool watching = false)
         {
             for (int i = 0; i < Math.Round(minutes * 60); i++)
             {
                 Now += TimeSpan.FromSeconds(1);
                 if (touching) _touched = Now;
-                var action = Scheduler.Look(new Activity(Now, Now - _touched, locked, busy));
+                var action = Scheduler.Look(new Activity(Now, Now - _touched, locked, busy, watching));
                 if (action != SchedulerAction.None) Log.Add((Math.Round(Minute, 2), action));
                 if (action != SchedulerAction.None && action == until) break;
             }
@@ -202,6 +204,48 @@ public class BreakSchedulerTests
 
         Assert.DoesNotContain(desk.Log, l => l.Action == SchedulerAction.StartBreak);
         Assert.Equal(45, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+    }
+
+    // ---- a video in a window -------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_lecture_is_sitting_too_but_the_break_waits_for_a_touch()
+    {
+        var desk = new Desk().Work(5).Watch(60);
+        Assert.Empty(desk.Log); // maybe it plays for nobody
+        Assert.Equal(SchedulerState.Waiting, desk.Scheduler.State);
+
+        desk.Work(1);
+
+        At(65, SchedulerAction.ShowCard, desk.Log[0]);
+        At(65.5, SchedulerAction.StartBreak, desk.Log[1]);
+    }
+
+    [Fact]
+    public void Leaving_after_the_lecture_is_a_break()
+    {
+        var desk = new Desk().Work(5).Watch(20).Away(4.9);
+        Assert.Equal(15.1, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+
+        desk.Away(0.2);
+        Assert.Equal(45, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+    }
+
+    [Fact]
+    public void Who_leaves_the_computer_locked_is_away_whatever_is_playing()
+    {
+        var desk = new Desk().Work(5).Watch(5.1, locked: true);
+
+        Assert.Equal(45, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+    }
+
+    [Fact]
+    public void Nobody_watches_all_night_without_touching_anything()
+    {
+        var desk = new Desk().Work(5).Watch(9 * 60).Work(1);
+
+        Assert.Empty(desk.Log);
+        Assert.Equal(44, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
     }
 
     [Fact]

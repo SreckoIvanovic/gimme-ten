@@ -17,7 +17,7 @@ public class BusyDetectorTests
 
     private static async Task<string?> Look(Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<int?> fullscreen, params string[] ignored)
     {
-        var busy = new BusyDetector(microphone, camera, fullscreen, NameOf, ignored.Contains);
+        var busy = new BusyDetector(microphone, camera, fullscreen, () => false, NameOf, ignored.Contains);
         await busy.Look();
         return busy.Reason?.ToString();
     }
@@ -77,7 +77,7 @@ public class BusyDetectorTests
     {
         using var answer = new ManualResetEventSlim();
         int asked = 0;
-        var busy = new BusyDetector(() => { asked++; answer.Wait(); return [Discord]; }, () => [], () => null, NameOf, _ => false);
+        var busy = new BusyDetector(() => { asked++; answer.Wait(); return [Discord]; }, () => [], () => null, () => false, NameOf, _ => false);
 
         var first = busy.Look();
         Assert.True(busy.Look().IsCompleted);
@@ -94,18 +94,43 @@ public class BusyDetectorTests
         using var answer = new ManualResetEventSlim();
         var time = new Clock();
         bool stuck = false;
-        var busy = new BusyDetector(() => { if (stuck) answer.Wait(); return [Discord]; }, () => [], () => null, NameOf, _ => false, time);
+        var busy = new BusyDetector(() => { if (stuck) answer.Wait(); return [Discord]; }, () => [], () => null, () => true, NameOf, _ => false, time);
         await busy.Look();
         stuck = true;
         var last = busy.Look();
 
         time.Now += TimeSpan.FromSeconds(50);
         Assert.NotNull(busy.Reason);
+        Assert.True(busy.Watching);
         time.Now += TimeSpan.FromSeconds(20);
         Assert.Null(busy.Reason);
+        Assert.False(busy.Watching);
 
         answer.Set();
         await last;
+    }
+
+    [Fact]
+    public async Task A_video_is_no_reason_to_wait()
+    {
+        var busy = new BusyDetector(() => [], () => [], () => null, () => true, NameOf, _ => false);
+        Assert.False(busy.Watching);
+
+        await busy.Look();
+
+        Assert.True(busy.Watching);
+        Assert.Null(busy.Reason);
+    }
+
+    [Fact]
+    public async Task When_nobody_can_tell_whether_a_video_is_playing_the_rest_still_counts()
+    {
+        var busy = new BusyDetector(() => [Discord], () => [], () => null, () => throw new InvalidOperationException("no speakers"), NameOf, _ => false);
+
+        await busy.Look();
+
+        Assert.False(busy.Watching);
+        Assert.NotNull(busy.Reason);
     }
 
     [Fact]
@@ -120,7 +145,7 @@ internal sealed class Clock : TimeProvider
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 }
 
-public class MicrophoneTests
+public class AudioSessionsTests
 {
     [Fact]
     public void One_that_does_not_answer_does_not_hide_the_others()
@@ -131,9 +156,9 @@ public class MicrophoneTests
             users.Add(100 + device);
         }
 
-        Assert.Equal([100, 102], Microphone.Each(3, Ask).Order());
-        Assert.Throws<InvalidOperationException>(() => Microphone.Each(2, (d, users) => { if (d == 1) Ask(d, users); })); // for the log
-        Assert.Empty(Microphone.Each(0, Ask));
+        Assert.Equal([100, 102], AudioSessions.Each(3, Ask).Order());
+        Assert.Throws<InvalidOperationException>(() => AudioSessions.Each(2, (d, users) => { if (d == 1) Ask(d, users); })); // for the log
+        Assert.Empty(AudioSessions.Each(0, Ask));
     }
 }
 

@@ -14,9 +14,10 @@ public sealed record Busy(string? Program, string What)
 /// never opens them.
 /// </summary>
 /// <param name="fullscreen">The program that fills the screen, 0 when nobody can tell which one it is, or null when there is none.</param>
+/// <param name="video">Whether one is playing somewhere.</param>
 /// <param name="ignored">What no break should ever wait for, in the words of <see cref="Busy"/>.</param>
 internal sealed class BusyDetector(
-    Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<int?> fullscreen,
+    Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<int?> fullscreen, Func<bool> video,
     Func<int, string?> nameOf, Func<string, bool> ignored, TimeProvider? time = null)
 {
     private static readonly TimeSpan Stale = TimeSpan.FromMinutes(1);
@@ -24,16 +25,24 @@ internal sealed class BusyDetector(
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly HashSet<string> _problems = [];
     private volatile Busy? _reason;
+    private volatile bool _watching;
     private long _asked;
     private int _looking;
 
-    public BusyDetector(Func<string, bool> ignored) : this(Microphone.Users, new CameraWatch().Users, Programs.FillsTheScreen, Programs.NameOf, ignored) { }
+    public BusyDetector(Func<string, bool> ignored)
+        : this(AudioSessions.Recording, new CameraWatch().Users, Programs.FillsTheScreen, Programs.PlayVideo, Programs.NameOf, ignored) { }
+
+    /// <summary>What was going on at the last look, or null.</summary>
+    public Busy? Reason => IsNew ? _reason : null;
 
     /// <summary>
-    /// What was going on at the last look, or null. An answer that is old already means nothing any more: if Windows doesn't
-    /// answer again, breaks must not wait forever.
+    /// A video is playing, for example a lecture in a browser. Nothing has to wait for it, but whoever watches doesn't touch anything for
+    /// a long time and still sits there.
     /// </summary>
-    public Busy? Reason => _time.GetElapsedTime(Volatile.Read(ref _asked)) < Stale ? _reason : null;
+    public bool Watching => IsNew && _watching;
+
+    /// <summary>An answer that is old already means nothing any more: if Windows doesn't answer again, breaks must not wait forever.</summary>
+    private bool IsNew => _time.GetElapsedTime(Volatile.Read(ref _asked)) < Stale;
 
     /// <summary>Looks again, in the background: Windows can take its time, for example while a headset connects.</summary>
     public Task Look()
@@ -46,7 +55,7 @@ internal sealed class BusyDetector(
         Volatile.Write(ref _asked, _time.GetTimestamp());
         return Task.Run(() =>
         {
-            try { _reason = Find(); }
+            try { (_reason, _watching) = (Find(), Ask(video)); }
             finally { Volatile.Write(ref _looking, 0); }
         });
     }
@@ -62,13 +71,13 @@ internal sealed class BusyDetector(
             .Select(name => new Busy(name, what)).FirstOrDefault(busy => !ignored(busy.ToString()));
 
     /// <summary>When one question can't be answered, the others still count.</summary>
-    private Busy? Ask(Func<Busy?> question)
+    private T? Ask<T>(Func<T?> question)
     {
         try { return question(); }
         catch (Exception ex)
         {
             Note(ex.Message);
-            return null;
+            return default;
         }
     }
 
@@ -125,6 +134,9 @@ internal static class Programs
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // nobody can tell
         return process;
     }
+
+    /// <summary>Whether something doesn't let the screen turn off while there is sound. Video players and browsers do that, music alone doesn't.</summary>
+    public static bool PlayVideo() => NativeMethods.ScreenIsKeptOn && AudioSessions.Playing().Any(p => p != Environment.ProcessId);
 
     /// <returns>Its process, 0 when nobody can tell which one it is, or null when nothing fills the screen.</returns>
     public static int? FillsTheScreen()

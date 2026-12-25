@@ -16,7 +16,7 @@ internal sealed class ActivityMonitor : IDisposable
     /// <summary>The screen is being locked or the computer is going to sleep.</summary>
     public event Action? Left;
 
-    public Activity Look(bool busy) => new(NativeMethods.Uptime, NativeMethods.Idle, _locked, busy);
+    public Activity Look(bool busy, bool watching) => new(NativeMethods.Uptime, NativeMethods.Idle, _locked, busy, watching);
 
     private void OnSession(object sender, SessionSwitchEventArgs e)
     {

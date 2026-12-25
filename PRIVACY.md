@@ -29,6 +29,7 @@ These files are in `%APPDATA%\GimmeTen` (or, for a Microsoft Store version, in t
 - Whether an app is using the microphone or the camera at the moment. Windows answers that, nothing is opened for it. Not what is
   said or shown.
 - Whether an app fills the screen, and whether the screen is locked.
+- Whether an app keeps the screen on while there is sound, because then you may be watching a video. Not what you watch or hear.
 
 ## Your choices
 
