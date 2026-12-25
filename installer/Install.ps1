@@ -52,4 +52,4 @@ Start-Process explorer.exe -ArgumentList "`"$exe`""
 
 Write-Host ""
 Write-Host "Gimme Ten $version installed." -ForegroundColor Green
-Write-Host "Look for the ring next to the clock. Uninstall from Settings > Apps > Installed apps."
+Write-Host "Look for the small window with a blind next to the clock. Uninstall from Settings > Apps > Installed apps."

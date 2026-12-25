@@ -6,7 +6,7 @@ internal sealed class HoldToSkip
     public const double Seconds = 3;
     private const double DrainSpeed = 4;
 
-    /// <summary>0 to 1, for the ring.</summary>
+    /// <summary>0 to 1, for the row of slots that lights up.</summary>
     public double Progress { get; private set; }
 
     /// <summary>True once, when it has been held long enough.</summary>

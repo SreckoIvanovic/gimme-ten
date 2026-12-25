@@ -1,6 +1,6 @@
 # Gimme Ten privacy policy
 
-*Last updated: December 24, 2026*
+*Last updated: December 25, 2026*
 
 Gimme Ten runs entirely on your computer. It has no account, no ads, no analytics and no telemetry. It contains no network
 code, so nothing it sees or stores is sent anywhere, and the developer does not receive any of your data.
@@ -30,7 +30,7 @@ These files are in `%APPDATA%\GimmeTen` (or, for a Microsoft Store version, in t
 
 ## Your choices
 
-- Turn off camera access at any time in **Windows Settings > Privacy & security > Camera**. The app then counts down the time instead.
+- Turn off camera access at any time in **Windows Settings > Privacy & security > Camera**. The app then leaves the squats to you, without checking.
 - Uninstalling removes the app together with everything listed above.
 
 ## Contact

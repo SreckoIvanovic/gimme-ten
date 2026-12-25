@@ -13,13 +13,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/break.png" alt="A break: the figure in the middle of a squat, the number of squats next to it" width="720">
+  <img src="docs/screenshots/break.webp" alt="A blind comes down over the desktop. Somebody steps back and does three squats, and a number made of daylight squats along on the bottom rail. Then the blind goes up again." width="800">
+  <br><sub>A short break with three squats, drawn by the app itself. The desktop and the person are stand-ins.</sub>
 </p>
 
 ---
 
-> **Work in progress.** Everything below is built and tested with recorded and invented squats. The test with a real camera
-> and a real person comes next, so there is nothing to download yet.
+> **Work in progress.** Everything below is built, and the first breaks in front of a real camera went well. So far that was one
+> person and one laptop. A few days of everyday use come next, so there is nothing to download yet.
 
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
 comes down like a blind, you do ten squats, and it goes back up.
@@ -31,9 +32,12 @@ comes down like a blind, you do ten squats, and it goes back up.
 - **Waits while you're busy.** During calls, films, games and presentations it holds the break back until a minute after you're done.
 - **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already.
 - **Always a way out.** Hold `Esc` for three seconds, in any situation. It's a deal with yourself, not a lock.
-- **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor against a countdown.
+- **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor. The
+  number squats ahead of you at an easy pace.
 - **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
-  no network code at all. If you don't want to see yourself, a drawn figure takes your place.
+  no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
+- **Readable from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a screen reader.
+- **Real daylight, almost.** The light behind the blind has the colour of the hour: cold at night, white at noon, orange in the evening.
 
 | The card | Settings |
 |:---:|:---:|
@@ -41,7 +45,7 @@ comes down like a blind, you do ten squats, and it goes back up.
 
 ## Usage
 
-The app lives next to the clock. The ring of the icon empties until the next break.
+The app lives next to the clock. Its icon is a small window, and the blind in it comes down until the next break.
 
 | Action | How |
 |---|---|
@@ -64,6 +68,8 @@ You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
   still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. When the face
   gets bigger or smaller, you have moved, and it starts over from there.
+- **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture of a slat. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
+  picture with a single pixel for every slot. From one frame to the next, that is all that changes.
 - **The schedule:** [`BreakScheduler`](src/GimmeTen/Core/BreakScheduler.cs) knows nothing about Windows. Once a second it is told what is going on and
   answers what to do, so hours of work are tested in milliseconds.
 - **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/Microphone.cs)) or the camera
@@ -97,6 +103,8 @@ To run the tests (they never turn on the camera):
 ```powershell
 dotnet test
 ```
+
+They also draw every state of a break on screens from 800x600 to 4K. To look at the pictures, set `GIMMETEN_PICTURES` to a folder first.
 
 ## Similar apps
 

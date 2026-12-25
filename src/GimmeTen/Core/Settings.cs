@@ -12,7 +12,7 @@ public sealed class Settings
     /// <summary>No break during calls and over films, games and presentations.</summary>
     public bool WaitWhileBusy { get; set; } = true;
     public bool Sound { get; set; } = true;
-    /// <summary>False: a drawn figure instead of the camera picture.</summary>
+    /// <summary>False: only the number, without the camera picture.</summary>
     public bool ShowCamera { get; set; } = true;
     /// <summary>Id of the chosen camera; empty = pick one.</summary>
     public string Camera { get; set; } = "";
