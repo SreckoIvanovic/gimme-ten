@@ -60,9 +60,7 @@ jobs:
         run: ./tools/easier-to-see.ps1
       - name: Turn on animations, which a server doesn't have but everybody else does
         if: matrix.look != 'with a contrast theme and larger text'
-        run: |
-          Add-Type -Namespace Native -Name Look -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(int action, int value, IntPtr on, int flags);'
-          if (-not [Native.Look]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0)) { throw 'Windows refused.' } # SPI_SETCLIENTAREAANIMATION
+        run: ./tools/turn-on-animations.ps1
       - name: Three recorded squats without a camera, then the windows
         run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.theme || 'Shutter' }} -Pictures pictures
       - name: Keep pictures of the screen
@@ -81,10 +79,40 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  day:
+    name: A break every minute, on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022] # the older one is close to Windows 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build GimmeTen.exe
+        run: dotnet publish src/GimmeTen -c Release -r win-x64 -o publish
+      - name: Turn on animations, which a server doesn't have but everybody else does
+        run: ./tools/turn-on-animations.ps1
+      - name: The card, a break, waiting for something that fills the screen, and the next break
+        run: ./tools/try-schedule.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
+      - name: Three recorded squats without a camera, then the windows
+        if: matrix.os == 'windows-2022' # on the newer one there are jobs of their own for that
+        run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
+      - name: Keep pictures of the screen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: The screen every minute on ${{ matrix.os }}
+          path: pictures
+          retention-days: 14
+
   release:
     name: Prepare a release
     if: github.event_name == 'workflow_dispatch'
-    needs: [test, app]
+    needs: [test, app, day]
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
