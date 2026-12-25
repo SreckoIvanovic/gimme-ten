@@ -28,10 +28,10 @@ function Save-Screen([string]$Name) {
     $graphics.Dispose(); $picture.Dispose()
 }
 
-function Get-Log { @(Get-Content (Join-Path $data 'log.txt') -Encoding utf8 -ErrorAction SilentlyContinue) }
+function Get-Log([string]$Text = '') { Get-Content (Join-Path $data 'log.txt') -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match $Text } }
 
 # How often something is in the log.
-function Measure-Log([string]$Text) { @((Get-Log) -match $Text).Count }
+function Measure-Log([string]$Text) { @(Get-Log $Text).Count }
 
 # Somebody sits at the computer: without that there would be no breaks. The window that fills the screen has to stay alive too.
 function Wait-Seconds([double]$Seconds, [scriptblock]$Until = { $false }) {
@@ -49,7 +49,7 @@ function Wait-Seconds([double]$Seconds, [scriptblock]$Until = { $false }) {
 function Wait-Log([string]$Text, [int]$Times, [double]$Seconds) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     if (-not (Wait-Seconds $Seconds { (Measure-Log $Text) -ge $Times })) { throw "'$Text' was not in the log $Times times after $Seconds seconds." }
-    '{0,5:0.0} s until: {1}' -f $clock.Elapsed.TotalSeconds, (@((Get-Log) -match $Text)[$Times - 1] -replace '^\S+ \S+\s+')
+    '{0,5:0.0} s until: {1}' -f $clock.Elapsed.TotalSeconds, (@(Get-Log $Text)[$Times - 1] -replace '^\S+ \S+\s+')
 }
 
 $app = Start-Process $Exe -ArgumentList '--no-camera', '--mute', '--data', "`"$data`"" -PassThru
