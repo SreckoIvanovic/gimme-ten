@@ -1,4 +1,5 @@
 # Removes the app, its shortcut, its settings and its statistics.
+param([switch]$Quiet) # says nothing at the end, because nobody may be there to close the message
 $ErrorActionPreference = 'SilentlyContinue'
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\GimmeTen'
 $data = Join-Path $env:APPDATA 'GimmeTen'
@@ -15,5 +16,6 @@ for ($try = 1; (Test-Path $data) -and $try -le 50; $try++) { Remove-Item $data -
 # This script is in the folder too, so the folder goes a moment after the script has ended.
 Start-Process cmd.exe -WindowStyle Hidden -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dest`""
 
+if ($Quiet) { return }
 Add-Type -AssemblyName PresentationFramework
 [System.Windows.MessageBox]::Show('Gimme Ten has been uninstalled.', 'Gimme Ten') | Out-Null

@@ -42,7 +42,7 @@ $props = @{
     DisplayIcon          = "$exe,0"
     InstallLocation      = $dest
     UninstallString      = $uninstallCmd
-    QuietUninstallString = $uninstallCmd
+    QuietUninstallString = "$uninstallCmd -Quiet"
     InstallDate          = (Get-Date -Format 'yyyyMMdd')
 }
 foreach ($k in $props.Keys) { Set-ItemProperty -Path $uninstKey -Name $k -Value $props[$k] }
