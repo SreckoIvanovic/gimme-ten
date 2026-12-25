@@ -55,8 +55,19 @@ public static class Scenes
         },
     };
 
+    /// <summary>Red rock in the evening.</summary>
+    public static readonly Scene Bridges = new("Bridges", "The roof of a train, and a low bridge for every squat")
+    {
+        Begins = "The train leaves", Follow = "Squat under every bridge.",
+        Theme = new("Bridges", "Red rock and warm light", Weave.Slots, new Sky(new Daylight(0xFFDC98, 0xF7B95E)))
+        {
+            Slat = 0x5F2E20, SlatShade = (0x693625, 0x58291C), Rail = 0x713B29, RailHigh = 0x7A4330, Room = 0x33170F, Empty = 0x9A6A52,
+            Chalk = 0xFFF3DF, Haze = 0xE2C7AC, Outline = 0xC99F82, OnLight = 0x2B1208, Picked = 0x8F523B,
+        },
+    };
+
     /// <summary>In the order in which they are offered.</summary>
-    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift, Sun, Balloon];
+    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift, Sun, Balloon, Bridges];
 
     /// <summary>The usual one for a name that nobody knows: it was mistyped in the settings file, or comes from a newer version.</summary>
     public static Scene Named(string name) => All.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Blind;

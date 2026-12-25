@@ -55,5 +55,6 @@ internal static class SceneViews
     public static SceneView? New(Scene scene, Func<Moment?> ask, bool alone) =>
         scene == Scenes.Lift ? new LiftScene(ask, alone) :
         scene == Scenes.Sun ? new SunScene(ask, alone) :
-        scene == Scenes.Balloon ? new BalloonScene(ask, alone) : null;
+        scene == Scenes.Balloon ? new BalloonScene(ask, alone) :
+        scene == Scenes.Bridges ? new BridgeScene(ask, alone) : null;
 }
