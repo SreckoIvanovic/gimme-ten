@@ -1,13 +1,16 @@
 namespace GimmeTen;
 
 /// <summary>How much light comes through each slot of a blind, 0 to 1.</summary>
-public sealed class SlotLight(int rows, int columns)
+/// <param name="parts">More than one: every slot is lit in parts next to each other, for sharper edges.</param>
+public sealed class SlotLight(int rows, int slots, int parts = 1)
 {
     private const double SoftRows = 5;
 
-    private readonly double[] _light = new double[rows * columns];
+    private readonly int columns = slots * parts;
+    private readonly double[] _light = new double[rows * slots * parts];
 
     public int Rows => rows;
+    /// <summary>As many as there are slots, or parts of them.</summary>
     public int Columns => columns;
     public double this[int row, int column] => _light[row * columns + column];
 
@@ -29,10 +32,10 @@ public sealed class SlotLight(int rows, int columns)
     /// <summary>The slots all around an area, like light around the edges of a picture.</summary>
     public void Surround(Cells area, double light)
     {
-        int bottom = area.Row + area.Rows, right = area.Column + area.Columns;
+        int bottom = area.Row + area.Rows, left = area.Column * parts, right = left + area.Columns * parts;
         for (int r = area.Row - 1; r <= bottom; r++)
-            for (int c = area.Column - 1; c <= right; c++)
-                if (r == area.Row - 1 || r == bottom || c == area.Column - 1 || c == right) Raise(r, c, light);
+            for (int c = left - parts; c < right + parts; c++)
+                if (r == area.Row - 1 || r == bottom || c < left || c >= right) Raise(r, c, light);
     }
 
     /// <summary>Adds light in the form of a stencil that stands on the rail.</summary>
@@ -40,7 +43,8 @@ public sealed class SlotLight(int rows, int columns)
     public void Shine(Stencil stencil, double middle, double high, double wide, double light)
     {
         if (light <= 0 || high <= 0 || wide <= 0) return;
-        double left = middle - wide / 2, top = rows - high;
+        wide *= parts;
+        double left = middle * parts - wide / 2, top = rows - high;
         for (int r = Math.Max(0, (int)Math.Floor(top)); r < rows; r++)
             for (int c = Math.Max(0, (int)Math.Floor(left)); c < Math.Min(columns, left + wide); c++)
             {
@@ -86,9 +90,9 @@ public sealed class Stencil
 
     public double Covers(double left, double top, double right, double bottom)
     {
-        int Pixel(double part, int size) => Math.Clamp((int)Math.Round(part * size), 0, size);
-        int l = Pixel(left, _width), r = Pixel(right, _width), t = Pixel(top, _height), b = Pixel(bottom, _height), w = _width + 1;
-        double all = (right - left) * _width * ((bottom - top) * _height);
-        return all <= 0 ? 0 : (_sums[b * w + r] - _sums[t * w + r] - _sums[b * w + l] + _sums[t * w + l]) / all;
+        int l = (int)Math.Round(left * _width), r = (int)Math.Round(right * _width), t = (int)Math.Round(top * _height), b = (int)Math.Round(bottom * _height);
+        double all = (r - l) * (double)(b - t); // of the whole pixels, or neighbours of the same size would seem to differ
+        double Sum(int x, int y) => _sums[Math.Clamp(y, 0, _height) * (_width + 1) + Math.Clamp(x, 0, _width)];
+        return all <= 0 ? 0 : (Sum(r, b) - Sum(r, t) - Sum(l, b) + Sum(l, t)) / all;
     }
 }

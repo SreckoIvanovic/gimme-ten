@@ -2,11 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:GimmeTen.UI"
-        Title="Gimme Ten" Width="400" Height="206" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Title="Gimme Ten" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True" UseLayoutRounding="True"
-        FontFamily="{StaticResource Display}" FontStretch="SemiCondensed" Foreground="{StaticResource Chalk}">
+        FontFamily="{StaticResource Display}" FontStretch="SemiCondensed" Foreground="{DynamicResource Chalk}">
     <!-- A small blind that comes down in the corner, as the big one is about to. -->
-    <Grid Margin="20">
+    <Grid x:Name="All" Width="360" Height="166" Margin="20">
         <Grid.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="3" Opacity="0.5"/>
         </Grid.Effect>
@@ -14,7 +14,7 @@
             <Grid.Clip>
                 <RectangleGeometry Rect="0,0,360,166" RadiusX="6" RadiusY="6"/>
             </Grid.Clip>
-            <Grid x:Name="Card" Background="{StaticResource Room}">
+            <Grid x:Name="Card" Background="{DynamicResource Room}">
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="Slide"/>
                 </Grid.RenderTransform>
@@ -28,7 +28,7 @@
                 <Border Grid.Row="1" Style="{StaticResource Row}" MinHeight="0"/>
                 <Border Grid.Row="2" Style="{StaticResource Row}" MinHeight="0"/>
                 <TextBlock x:Name="Message" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="20,8,20,0"/>
-                <TextBlock x:Name="When" Grid.Row="1" FontSize="16" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="20,0"/>
+                <TextBlock x:Name="When" Grid.Row="1" FontSize="16" Foreground="{DynamicResource Haze}" VerticalAlignment="Center" Margin="20,0"/>
                 <!-- One slot for every second that is left. -->
                 <ui:SlotRow x:Name="Time" Grid.Row="2" Height="4" Margin="20,0,17,0"/>
                 <Border Grid.Row="3" Style="{StaticResource RailBar}" Padding="16,0">
@@ -41,6 +41,7 @@
                         <Button x:Name="Later" Grid.Column="1" Style="{StaticResource Quiet}" Content="In 5 minutes" Margin="10,0,0,0" Focusable="False"/>
                     </Grid>
                 </Border>
+                <Border Grid.RowSpan="4" BorderBrush="{DynamicResource Frame}" BorderThickness="2" CornerRadius="6" IsHitTestVisible="False"/>
             </Grid>
         </Grid>
     </Grid>

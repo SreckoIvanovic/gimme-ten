@@ -53,8 +53,20 @@ public class TrayMenuTests
         Assert.Equal([expected], happened);
     });
 
+    /// <summary>Then it looks like every other menu, and Windows Forms sees to the colours.</summary>
     [Fact]
-    public Task Every_text_fits() => Ui.Run(() =>
+    public Task In_a_contrast_theme_Windows_draws_it() => Ui.RunWith(new(default, default, default, default), 1, () =>
+    {
+        using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
+
+        Assert.Equal(Forms.ToolStripRenderMode.ManagerRenderMode, tray.Menu.RenderMode);
+        Assert.All(Items(tray), i => Assert.Equal(Forms.Control.DefaultForeColor, i.ForeColor));
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2.25)]
+    public Task Every_text_fits(double textScale) => Ui.RunWith(null, textScale, () =>
     {
         using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
         var menu = tray.Menu;
@@ -62,8 +74,9 @@ public class TrayMenuTests
         using var picture = new System.Drawing.Bitmap(menu.Width, menu.Height);
 
         menu.DrawToBitmap(picture, new System.Drawing.Rectangle(System.Drawing.Point.Empty, menu.Size));
-        Ui.Save(picture, "menu");
+        Ui.Save(picture, $"menu-{textScale * 100}");
 
+        Assert.InRange(menu.Font.Size, 9.7 * textScale, 9.8 * textScale);
         Assert.All(Items(tray), i => Assert.InRange(Forms.TextRenderer.MeasureText(i.Text, i.Font).Width, 1, i.ContentRectangle.Width));
     });
 }

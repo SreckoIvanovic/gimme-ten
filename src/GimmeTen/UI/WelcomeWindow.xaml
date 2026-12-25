@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:GimmeTen.UI"
-        Title="Gimme Ten" Width="560" SizeToContent="Height" Icon="/GimmeTen;component/Assets/GimmeTen.ico" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Room}" Foreground="{StaticResource Chalk}" UseLayoutRounding="True"
+        Title="Gimme Ten" SizeToContent="WidthAndHeight" Icon="/GimmeTen;component/Assets/GimmeTen.ico" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Room}" Foreground="{DynamicResource Chalk}" UseLayoutRounding="True"
         FontFamily="{StaticResource Display}" FontStretch="SemiCondensed" FontSize="17">
     <Window.Resources>
         <Style x:Key="Point" TargetType="TextBlock">
@@ -12,22 +12,26 @@
             <Setter Property="Margin" Value="0,12,0,0"/>
         </Style>
     </Window.Resources>
-    <StackPanel>
-        <ui:Blind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
-        <Border Style="{StaticResource Row}" Padding="24,20">
-            <StackPanel>
-                <TextBlock x:Name="Heading" FontSize="32" FontWeight="SemiBold"/>
-                <TextBlock Style="{StaticResource Point}" Text="When it's time, a blind comes down over the screen. Stand up, step back and squat: it goes up again after the last one."/>
-                <TextBlock Style="{StaticResource Point}" Text="The camera counts, and only during a break. Pictures are never saved and never leave this computer."/>
-                <TextBlock Style="{StaticResource Point}" Text="Holding Esc for three seconds always gets you out. If something hurts, skip the break."/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+            <ui:Blind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
+            <StackPanel x:Name="Words" Width="546">
+                <Border Style="{StaticResource Row}" Padding="24,20">
+                    <StackPanel>
+                        <TextBlock x:Name="Heading" FontSize="32" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Point}" Text="When it's time, a blind comes down over the screen. Stand up, step back and squat: it goes up again after the last one."/>
+                        <TextBlock Style="{StaticResource Point}" Text="The camera counts, and only during a break. Pictures are never saved and never leave this computer."/>
+                        <TextBlock Style="{StaticResource Point}" Text="Holding Esc for three seconds always gets you out. If something hurts, skip the break."/>
+                    </StackPanel>
+                </Border>
+                <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" IsChecked="True"/>
+                <Border Style="{StaticResource RailBar}" Padding="24,16">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="TryButton" Style="{StaticResource Primary}" Height="42" FontSize="17" Content="Try it with 3 squats" IsDefault="True" Click="Try_Click"/>
+                        <Button x:Name="LaterButton" Style="{StaticResource Quiet}" Height="42" FontSize="17" Margin="12,0,0,0" Click="Later_Click"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </Border>
-        <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" IsChecked="True"/>
-        <Border Style="{StaticResource RailBar}" Padding="24,16">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="TryButton" Style="{StaticResource Primary}" Height="42" FontSize="17" Content="Try it with 3 squats" IsDefault="True" Click="Try_Click"/>
-                <Button x:Name="LaterButton" Style="{StaticResource Quiet}" Height="42" FontSize="17" Margin="12,0,0,0" Click="Later_Click"/>
-            </StackPanel>
-        </Border>
-    </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </Window>

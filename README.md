@@ -38,7 +38,7 @@ comes down like a blind, you do ten squats, and it goes back up.
 - **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
   no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
 - **Made to be read from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a
-  screen reader.
+  screen reader, and it follows the contrast themes and the text size of Windows.
 - **Follows the day.** The light behind the blind is cold at night, nearly white at noon and orange in the evening.
 
 | The card | Settings |
@@ -107,14 +107,14 @@ To run the tests (they never turn on the camera):
 dotnet test
 ```
 
-They also draw every state of a break on screens from 800x600 to 4K. To look at the pictures, set `GIMMETEN_PICTURES` to a folder first.
+They also draw every state of a break on screens from 800x600 to 4K, in contrast themes and with larger text. To look at the pictures,
+set `GIMMETEN_PICTURES` to a folder first.
 
 ## Still missing
 
 - **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
   three out of three by day.
 - **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
-- **High contrast and larger text.** The app doesn't follow these Windows settings yet.
 - **Programs that never let go of the microphone,** such as OBS or some headset software. That looks like a call that doesn't end, so
   the break waits. The menu says which program it is, and the waiting can be turned off in the settings.
 - **Very small rooms.** At one metre the screen has to be tilted just right, and a deep squat can still leave the picture.

@@ -13,6 +13,7 @@ namespace GimmeTen.UI;
 internal class Blind : FrameworkElement
 {
     private const double Spill = 0.15; // how much of the light falls on the slats around a slot
+    private const int PartsOfABar = 8;
 
     private readonly Daylight _day = Look.Daylight;
     private Brush? _slats, _spill;
@@ -75,7 +76,7 @@ internal class Blind : FrameworkElement
         _scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         int width = (int)Math.Round(ActualWidth * _scale), height = (int)Math.Round(ActualHeight * _scale);
         if (Plan == null || width < 1 || height < 1) return;
-        var grid = Plan(width, height);
+        var grid = Plan(width, height) with { Bars = Look.Contrast != null };
         if (grid == Grid) return;
 
         Grid = grid;
@@ -88,9 +89,9 @@ internal class Blind : FrameworkElement
             Viewport = new Rect(Units(grid.Left), Units(grid.Top), Units(grid.Gap), Units(grid.Pitch)),
         };
         _slats.Freeze();
-        Light = new SlotLight(grid.Rows, grid.Columns);
-        _pixels = new byte[grid.Rows * grid.Columns * 4];
-        _behind = new WriteableBitmap(grid.Columns, grid.Rows, 96, 96, PixelFormats.Pbgra32, null);
+        Light = new SlotLight(grid.Rows, grid.Columns, grid.Bars ? PartsOfABar : 1);
+        _pixels = new byte[Light.Rows * Light.Columns * 4];
+        _behind = new WriteableBitmap(Light.Columns, Light.Rows, 96, 96, PixelFormats.Pbgra32, null);
         _spill = new ImageBrush(_behind) { Opacity = Spill };
         InvalidateVisual();
         Fitted?.Invoke();
@@ -107,7 +108,7 @@ internal class Blind : FrameworkElement
         d.PushClip(new RectangleGeometry(slats));
         d.DrawImage(_behind, slots);
         d.DrawRectangle(_slats, null, slats);
-        d.DrawRectangle(_spill, null, slots);
+        if (!g.Bars) d.DrawRectangle(_spill, null, slots);
         d.Pop();
 
         if (g.Floor >= g.Height) return;

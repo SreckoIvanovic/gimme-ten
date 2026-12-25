@@ -69,6 +69,20 @@ public class BlindGridTests
         Assert.All(Enumerable.Range(0, pitch).Where(y => y < 0.65 * pitch), y => Assert.Equal(new string('#', gap), Row(y)));
     }
 
+    /// <summary>In a contrast theme a number is made of thick bars, and the slats have exactly the colour they are given.</summary>
+    [Theory]
+    [InlineData(34, 38)]
+    [InlineData(12, 14)]
+    public void With_bars_the_light_is_thick_and_the_slats_have_no_shade(int pitch, int gap)
+    {
+        var pixels = (new BlindGrid(1920, 1080, pitch, gap, 986) { Bars = true }).Paint(new Rgb(0xFF, 0xFA, 0xEF));
+        var rows = pixels.Chunk(4).Chunk(gap).ToList();
+
+        Assert.All(rows, row => Assert.All(row, pixel => Assert.Equal(row[0], pixel)));
+        Assert.InRange(rows.Count(row => row[0][3] == 0), 0.6 * pitch, 0.8 * pitch);
+        Assert.All(rows.Where(row => row[0][3] == 255), row => Assert.Equal([0xEF, 0xFA, 0xFF, 255], row[0]));
+    }
+
     [Fact]
     public void The_lowest_slat_stands_on_the_rail()
     {
@@ -98,6 +112,30 @@ public class SlotLightTests
         light.Clear();
         light.Shine(Block, 2.5, high: 2, wide: 5, light: 1);
         Assert.Equal([".....", ".....", ".....", ".....", "#####", "#####"], Lit(light));
+    }
+
+    [Fact]
+    public void In_parts_everything_stays_where_it_is_and_gets_sharper()
+    {
+        var light = new SlotLight(3, 5, parts: 4);
+        light.Shine(Block, 2.5, high: 2, wide: 2.5, light: 1);
+        Assert.Equal(["....................", ".....##########.....", ".....##########....."], Lit(light));
+
+        light.Clear();
+        light.Surround(new Cells(Row: 1, Column: 2, Rows: 1, Columns: 1), 1);
+        Assert.Equal(["....############....", "....####....####....", "....############...."], Lit(light));
+    }
+
+    /// <summary>Parts of slots are hardly larger than the pixels of the shape behind them.</summary>
+    [Fact]
+    public void An_even_shape_gets_even_light()
+    {
+        var half = new Stencil([.. Enumerable.Repeat((byte)128, 100 * 100)], 100, 100);
+
+        var covered = Enumerable.Range(0, 80).Select(i => half.Covers(i / 80.0, 0.2, (i + 1) / 80.0, 0.3)).ToList();
+
+        Assert.All(covered, c => Assert.Equal(0.502, c, 3));
+        Assert.Equal(0.251, half.Covers(-0.1, 0.2, 0.1, 0.3), 3); // one half of it is next to the shape
     }
 
     [Fact]
@@ -141,20 +179,24 @@ public class BlindLayoutTests
     [MemberData(nameof(LookTests.Screens), MemberType = typeof(LookTests))]
     public void Nothing_overlaps_and_the_number_is_big(int width, int height, double _)
     {
-        var layout = BlindLayout.For(width, height);
-        var (grid, picture, words) = (layout.Grid, layout.Picture, layout.Words);
-        double numberLeft = grid.Left + (layout.NumberMiddle - layout.NumberWide / 2) * grid.Gap, numberTop = grid.Floor - layout.NumberHigh * grid.Pitch;
-        int left = grid.Left + picture.Column * grid.Gap, right = left + picture.Columns * grid.Gap, top = grid.Top + picture.Row * grid.Pitch;
+        foreach (double text in new[] { 1, 1.5, 2.25 })
+        {
+            var layout = BlindLayout.For(width, height, text);
+            var (grid, picture, words) = (layout.Grid, layout.Picture, layout.Words);
+            double numberLeft = grid.Left + (layout.NumberMiddle - layout.NumberWide / 2) * grid.Gap, numberTop = grid.Floor - layout.NumberHigh * grid.Pitch;
+            int left = grid.Left + picture.Column * grid.Gap, right = left + picture.Columns * grid.Gap, top = grid.Top + picture.Row * grid.Pitch;
 
-        Assert.InRange(left, 0.02 * width, 0.25 * width);
-        Assert.InRange(top, 0, height / 2);
-        Assert.InRange(right, left, width);
-        Assert.InRange(numberLeft + layout.NumberWide * grid.Gap, 0, width);
-        if (height > width) Assert.True(numberTop >= words.Y + words.Height - 1);
-        else Assert.True(numberLeft > right + 1.5 * grid.Gap);
-        Assert.InRange(layout.NumberHigh * grid.Pitch, height / 3.0, height);
-        Assert.InRange((double)picture.Columns * grid.Gap / (picture.Rows * grid.Pitch), 1.6, 1.95); // like the picture of a camera
-        Assert.True(words.Height > 250 * layout.Scale);
+            Assert.InRange(left, 0.02 * width, 0.25 * width);
+            Assert.InRange(top, 0, height / 2);
+            Assert.InRange(right, left, words.X + words.Width);
+            Assert.InRange(words.X + words.Width, left, width);
+            Assert.InRange(numberLeft + layout.NumberWide * grid.Gap, 0, width);
+            if (height > width) Assert.True(numberTop >= words.Y + words.Height - 1);
+            else Assert.True(numberLeft > words.X + words.Width + 1.5 * grid.Gap);
+            Assert.InRange(layout.NumberHigh * grid.Pitch, height / (text > 1 ? 3.5 : 3), height);
+            Assert.InRange((double)picture.Columns * grid.Gap / (picture.Rows * grid.Pitch), 1.6, 1.95); // like the picture of a camera
+            Assert.True(words.Height > (250 + 80 * (text - 1)) * layout.Scale);
+        }
     }
 
     [Fact]

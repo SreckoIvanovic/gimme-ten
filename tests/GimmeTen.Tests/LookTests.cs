@@ -33,6 +33,23 @@ public class LookTests : TempFolder
 
     public static TheoryData<string> StateNames => [.. States.Keys];
 
+    /// <summary>The contrast themes that come with Windows 11.</summary>
+    private static readonly Dictionary<string, ContrastTheme> ContrastThemes = new()
+    {
+        ["Aquatic"] = Theme("#202020", "#FFFFFF", "#8EE3F0", "#263B50"),
+        ["Desert"] = Theme("#FFFAEF", "#3D3D3D", "#903909", "#FFF5E3"),
+        ["Dusk"] = Theme("#2D3236", "#FFFFFF", "#A1BFDE", "#212D3B"),
+        ["Night sky"] = Theme("#000000", "#FFFFFF", "#D6B4FD", "#2B2B2B"),
+    };
+
+    public static TheoryData<string> ContrastThemeNames => [.. ContrastThemes.Keys];
+
+    private static ContrastTheme Theme(string back, string text, string picked, string onPicked)
+    {
+        static System.Windows.Media.Color Of(string colour) => (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(colour);
+        return new(Of(back), Of(text), Of(picked), Of(onPicked));
+    }
+
     /// <summary>Real pixels and the scale that Windows suggests for them.</summary>
     public static TheoryData<int, int, double> Screens => new()
     {
@@ -61,6 +78,8 @@ public class LookTests : TempFolder
 
     private static void Fits(BreakView view, string what)
     {
+        double wide = view.ActualWidth;
+        Assert.All(new System.Windows.FrameworkElement[] { view.Skip, view.LastWords }, words => Assert.InRange(System.Windows.Controls.Canvas.GetLeft(words) + words.DesiredSize.Width, 0, wide));
         if (view.Words.Visibility != System.Windows.Visibility.Visible) return;
         double pixels = view.Blind.PixelsPerUnit, bottom = (System.Windows.Controls.Canvas.GetTop(view.Words) + view.Words.DesiredSize.Height) * pixels;
         var room = view.Blind.Layout!.Words;
@@ -92,6 +111,65 @@ public class LookTests : TempFolder
                 Fits(view, $"{name}, {width} x {height}");
             }
     });
+
+    /// <summary>Somebody has chosen the largest letters that Windows has, or some in between.</summary>
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public async Task Every_screen_has_room_for_larger_letters(int width, int height, double scale)
+    {
+        foreach (double text in new[] { 1.5, 2.25 })
+            await Ui.RunWith(null, text, () =>
+            {
+                foreach (var (name, state) in States)
+                    foreach (bool camera in new[] { true, false })
+                    {
+                        bool draw = Ui.Folder != null && name is "no-face" or "busy";
+                        var view = Show(state(), camera, width, height, scale, frames: draw ? 90 : 1);
+                        if (draw) Ui.Draw(view, $"text-{text * 100}-{width}x{height}-{name}{(camera ? "" : "-alone")}", scale);
+                        Fits(view, $"{name}, {width} x {height}, letters {text}");
+                    }
+            });
+    }
+
+    /// <summary>Everything that isn't one of the four colours has to be an edge between two of them.</summary>
+    [Theory]
+    [MemberData(nameof(ContrastThemeNames))]
+    public Task A_contrast_theme_leaves_no_other_colours(string name) => Ui.RunWith(ContrastThemes[name], 1, () =>
+    {
+        var theme = ContrastThemes[name];
+        System.Windows.Media.Color[] own = [theme.Back, theme.Text, theme.Picked, theme.OnPicked];
+        void Check(byte[] pixels, string what)
+        {
+            var colours = new HashSet<(int B, int G, int R)>();
+            for (int i = 0; i < pixels.Length; i += 4) if (pixels[i + 3] == 255) colours.Add((pixels[i], pixels[i + 1], pixels[i + 2]));
+            var others = colours.Where(c => !own.Any(a => own.Any(b => Between(a, b, c)))).ToList();
+            Assert.True(others.Count == 0, $"{what}: {string.Join(", ", others.Take(5).Select(c => $"#{c.R:X2}{c.G:X2}{c.B:X2}"))}");
+        }
+        static bool Between(System.Windows.Media.Color a, System.Windows.Media.Color b, (int B, int G, int R) c)
+        {
+            double r = b.R - a.R, g = b.G - a.G, u = b.B - a.B, all = r * r + g * g + u * u;
+            double part = all == 0 ? 0 : Math.Clamp(((c.R - a.R) * r + (c.G - a.G) * g + (c.B - a.B) * u) / all, 0, 1);
+            return Math.Abs(a.R + part * r - c.R) <= 4 && Math.Abs(a.G + part * g - c.G) <= 4 && Math.Abs(a.B + part * u - c.B) <= 4;
+        }
+
+        foreach (string state in new[] { "stand-up", "no-face", "ready", "down", "busy", "done" })
+        {
+            Check(Ui.Draw(Show(States[state](), false, 1920, 1080, 1.25, state == "stand-up" ? 0.5 : 0), $"contrast-{name}-{state}", 1.25), state);
+            if (Ui.Folder != null) Ui.Draw(Show(States[state](), true, 1920, 1080, 1.25), $"contrast-{name}-{state}-camera", 1.25);
+        }
+        foreach (var (window, inside) in Windows()) Check(Ui.Draw(inside, $"contrast-{name}-{window}", 1), window);
+    });
+
+    [Fact]
+    public async Task After_a_contrast_theme_everything_is_as_before()
+    {
+        byte[] Picture() => Ui.Draw(Show(States["ready"](), true, 960, 540, 1), "back-to-usual", 1);
+        byte[] before = [], after = [];
+        await Ui.Run(() => before = Picture());
+        await Ui.RunWith(ContrastThemes["Desert"], 2, () => Assert.NotEqual(before, Picture()));
+        await Ui.Run(() => after = Picture());
+        Assert.Equal(before, after);
+    }
 
     /// <summary>The slats repeat one small picture. On every scale it has to fall exactly on the pixels, or they get blurred.</summary>
     [Theory]
@@ -181,33 +259,60 @@ public class LookTests : TempFolder
         Assert.Equal("4 of 10", System.Windows.Automation.AutomationProperties.GetName(blind));
     });
 
-    [Fact]
-    public Task The_windows() => Ui.Run(() =>
+    /// <summary>Everything there is besides the cover, in the size it gives itself.</summary>
+    private IEnumerable<(string Name, System.Windows.FrameworkElement Inside)> Windows(double scale = 1)
     {
         var settings = new SettingsStore(Path.Combine(Folder, "settings.json"), _ => { });
         var stats = new StatsStore(Path.Combine(Folder, "stats.json"), _ => { });
         for (int i = 0; i < 11; i++) stats.Record(BreakOutcome.Completed, 10, DateTime.Now.AddDays(-i / 3));
-        foreach (double scale in new[] { 1, 1.5 })
+        foreach (var (name, window) in new (string, System.Windows.Window)[]
         {
-            foreach (var (name, window) in new (string, System.Windows.Window)[]
-            {
-                ("card", new WarningCard(10, canPostpone: true)), ("card-last", new WarningCard(10, canPostpone: false)),
-                ("settings", new SettingsWindow(settings, stats)), ("welcome", new WelcomeWindow(settings.Current)),
-                ("camera-check", new CameraCheckWindow(() => throw new InvalidOperationException("Tests never open a camera"), Folder, new Services.Sounds(() => false))),
-            })
-            {
-                if (window is WarningCard card) { card.Slide.Y = 0; card.Update(TimeSpan.FromSeconds(21)); }
-                var inside = Ui.Inside(window);
-                System.Windows.Media.VisualTreeHelper.SetRootDpi(inside, new System.Windows.DpiScale(scale, scale));
-                inside.Measure(new System.Windows.Size(window.Width, double.PositiveInfinity));
-                double high = window is WarningCard ? window.Height : inside.DesiredSize.Height;
-                Ui.Fit(inside, (int)(window.Width * scale), (int)Math.Round(high * scale), scale);
-                Ui.Draw(inside, $"{name}-{scale * 100}", scale);
-                // The smallest common screen, 1366 x 768 at 100% or 1920 x 1080 at 150%, without the taskbar and the title bar.
-                Assert.InRange(high, 100, 640);
-            }
+            ("card", new WarningCard(10, canPostpone: true)), ("card-last", new WarningCard(10, canPostpone: false)),
+            ("settings", new SettingsWindow(settings, stats)), ("welcome", new WelcomeWindow(settings.Current)),
+            ("camera-check", new CameraCheckWindow(() => throw new InvalidOperationException("Tests never open a camera"), Folder, new Services.Sounds(() => false))),
+        })
+        {
+            if (window is WarningCard card) { card.Slide.Y = 0; card.Update(TimeSpan.FromSeconds(21)); }
+            var inside = Ui.Inside(window);
+            inside.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var size = window is WarningCard ? new System.Windows.Size(window.Width, window.Height) : inside.DesiredSize;
+            Ui.Fit(inside, (int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale), scale);
+            yield return (name, inside);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task The_windows(double scale) => Ui.Run(() =>
+    {
+        foreach (var (name, inside) in Windows(scale))
+        {
+            Ui.Draw(inside, $"{name}-{scale * 100}", scale);
+            // The smallest common screen, 1366 x 768 at 100% or 1920 x 1080 at 150%, without the taskbar and the title bar.
+            Assert.InRange(inside.ActualHeight, 100, 640);
         }
     });
+
+    /// <summary>With larger letters they get larger as a whole. When the screen has no room for that, there is a scroll bar.</summary>
+    [Theory]
+    [InlineData(1.3)]
+    [InlineData(2.25)]
+    public async Task The_windows_with_larger_letters(double text)
+    {
+        var usual = new Dictionary<string, double>();
+        await Ui.Run(() => { foreach (var (name, inside) in Windows()) usual[name] = inside.ActualWidth; });
+        await Ui.RunWith(null, text, () =>
+        {
+            foreach (var (name, inside) in Windows())
+            {
+                Ui.Draw(inside, $"text-{text * 100}-{name}", 1);
+                if (name == "camera-check") continue; // only for developers
+                Assert.InRange(inside.ActualWidth, usual[name] * text * 0.9, 1536);
+                Assert.InRange(inside.ActualHeight, 100, 816);
+            }
+        });
+    }
 
     /// <summary>4.5 to 1 is what the web guidelines ask for letters, 3 to 1 for everything else that has to be seen.</summary>
     [Theory]

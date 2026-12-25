@@ -4,9 +4,11 @@ namespace GimmeTen.UI;
 internal sealed class CountBlind : Blind
 {
     private const double Closes = 0.45, Opens = 0.6;    // seconds
-    private const double Open = 0.42;                   // slots without the number, so that it can still be read
-    private const double Waiting = 0.3, Standing = 0.88; // the number; low enough and finished are 1
+    private const double Standing = 0.88;               // the number; low enough and finished are 1
 
+    // In a contrast theme the number has to stand out all the time: it is never dark, and no other slots open.
+    private readonly double _waiting = Look.Contrast == null ? 0.3 : 0.6;  // the number until the person is in the right place
+    private readonly double _others = Look.Contrast == null ? 0.42 : 0;    // slots without the number, so that it can still be read
     private readonly BreakSession _session;
     private readonly LightNumber _number = new();
     private double _open, _frame;
@@ -17,7 +19,7 @@ internal sealed class CountBlind : Blind
         _session = session;
         Plan = (width, height) =>
         {
-            var layout = BlindLayout.For(width, height);
+            var layout = BlindLayout.For(width, height, Look.TextScale);
             Layout = alone ? layout.Alone : layout;
             return layout.Grid;
         };
@@ -44,7 +46,7 @@ internal sealed class CountBlind : Blind
             var (number, depth) = _session.Shown;
             _number.Number = number;
             _number.Depth = depth;
-            _number.Light = _session.IsFinished || depth >= 1 ? 1 : _session.Phase is BreakPhase.Starting or BreakPhase.Framing ? Waiting : Standing;
+            _number.Light = _session.IsFinished || depth >= 1 ? 1 : _session.Phase is BreakPhase.Starting or BreakPhase.Framing ? _waiting : Standing;
             Say($"{number} of {_session.Target}");
         }
         _number.Step(dt);
@@ -60,7 +62,7 @@ internal sealed class CountBlind : Blind
         Light.Clear();
         _number.Draw(Light, grid, layout.NumberMiddle, layout.NumberHigh, layout.NumberWide);
         if (_frame > 0.01) Light.Surround(layout.Picture, _frame);
-        Light.Open(_open, Open);
+        Light.Open(_open, _others);
         Shine();
     }
 }

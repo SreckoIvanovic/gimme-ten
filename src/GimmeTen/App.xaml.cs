@@ -62,6 +62,8 @@ public partial class App : Application
         _controller.Tray.SettingsWanted += ShowSettings;
         ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
         _controller.Start();
+        // Somebody turned a contrast theme on or off: an open window follows at once, but a break ends in the colours it began with.
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(() => { if (_controller is { OnBreak: false }) Look.Update(); });
         if (!_settings.Current.Welcomed) Welcome();
     }
 

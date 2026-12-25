@@ -21,10 +21,10 @@ internal sealed class TrayIcon : IDisposable
     /// <param name="startsWithWindows">Asked every time the menu opens, because it can be changed outside of the app.</param>
     public TrayIcon(Func<Task<bool>> startsWithWindows)
     {
-        var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, Font = new Font("Segoe UI", 9.75f), Padding = new Padding(4, 6, 4, 6) };
+        var menu = new ContextMenuStrip { ShowImageMargin = false, Padding = new Padding(4, 6, 4, 6) };
         ToolStripMenuItem Add(string text, Action? action)
         {
-            var item = new ToolStripMenuItem(text) { Padding = new Padding(6, 5, 6, 5), ForeColor = DarkRenderer.Text };
+            var item = new ToolStripMenuItem(text) { Padding = new Padding(6, 5, 6, 5) };
             if (action != null) item.Click += (_, _) => action();
             menu.Items.Add(item);
             return item;
@@ -43,8 +43,10 @@ internal sealed class TrayIcon : IDisposable
         _quit = Add("Quit", () => QuitWanted?.Invoke());
         _stayOff = Add("Quit and stay off", () => StayOffWanted?.Invoke());
         _stayOff.Visible = false;
+        Dress(menu);
         menu.Opening += async (_, _) =>
         {
+            Dress(menu);
             // An app that starts with Windows comes back by itself, so the menu says how long each kind of quitting lasts.
             bool comesBack = await startsWithWindows();
             _quit.Text = comesBack ? "Quit until Windows starts again" : "Quit";
@@ -56,6 +58,17 @@ internal sealed class TrayIcon : IDisposable
     }
 
     internal ContextMenuStrip Menu => _icon.ContextMenuStrip!;
+
+    /// <summary>In our colours, or in those of a contrast theme like every other menu, and with letters as large as they should be.</summary>
+    private static void Dress(ContextMenuStrip menu)
+    {
+        Look.Update();
+        if (Look.Contrast == null) menu.Renderer = new DarkRenderer();
+        else menu.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+        foreach (ToolStripItem item in menu.Items) item.ForeColor = Look.Contrast == null ? DarkRenderer.Text : Color.Empty;
+        float size = (float)(9.75 * Look.TextScale);
+        if (menu.Font.Size != size) menu.Font = new Font("Segoe UI", size);
+    }
 
     public void Show(TrayState state)
     {
@@ -82,7 +95,7 @@ internal sealed class TrayIcon : IDisposable
         _icon.Visible = true;
     }
 
-    private static bool TaskbarIsLight() =>
+    private static bool TaskbarIsLight() => SystemInformation.HighContrast ? SystemColors.Window.GetBrightness() > 0.5 :
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
 
     internal static Bitmap DrawBitmap(double part, bool paused, bool light, int size)
@@ -140,8 +153,8 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>The menu in the colours of the app.</summary>
     private sealed class DarkRenderer() : ToolStripProfessionalRenderer(new DarkColors())
     {
-        public static readonly Color Text = Colour("Chalk");
-        private static readonly Color Dim = Colour("Haze");
+        public static Color Text => Colour("Chalk");
+        private static Color Dim => Colour("Haze");
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
@@ -159,7 +172,8 @@ internal sealed class TrayIcon : IDisposable
 
     private sealed class DarkColors : ProfessionalColorTable
     {
-        private static readonly Color Back = Colour("Slat"), Line = Colour("Rail");
+        private static Color Back => Colour("Slat");
+        private static Color Line => Colour("Rail");
         public override Color ToolStripDropDownBackground => Back;
         public override Color ImageMarginGradientBegin => Back;
         public override Color ImageMarginGradientMiddle => Back;

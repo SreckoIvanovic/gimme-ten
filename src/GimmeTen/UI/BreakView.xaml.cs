@@ -104,8 +104,12 @@ internal partial class BreakView : UserControl
         // Without a picture there is room for letters that can be read from the other end of the room.
         Put(Words, words.X, shows ? words.Y : top, scale);
         Words.Width = words.Width / layout.Scale;
-        (Hint.FontSize, Hint.LineHeight) = shows ? (60, 66) : (100, 108);
-        (Reason.FontSize, Reason.LineHeight) = shows ? (38, 44) : (42, 52);
+        // Who has chosen larger letters in Windows gets them here too. All grow by the same amount, so the small ones gain most.
+        double more = 12 * (Look.TextScale - 1);
+        (Hint.FontSize, Hint.LineHeight) = shows ? (60 + more, 66 + more) : (100 + more, 108 + more);
+        (Reason.FontSize, Reason.LineHeight) = shows ? (38 + more, 44 + more) : (42 + more, 52 + more);
+        (Action.FontSize, Action.Height) = (26 + more, 60 + 2 * more);
+        (Starting.FontSize, SkipWords.FontSize, LastWords.FontSize) = (26 + more, 28 + more, 42 + more);
 
         double rail = (grid.Height - grid.Floor) / layout.Scale;
         Put(Skip, words.X, grid.Floor, scale);

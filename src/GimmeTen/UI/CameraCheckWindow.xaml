@@ -4,7 +4,7 @@
         xmlns:ui="clr-namespace:GimmeTen.UI"
         Title="Gimme Ten - camera check" Width="1060" SizeToContent="Height" Icon="/GimmeTen;component/Assets/GimmeTen.ico" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
-        Background="{StaticResource Slat}" Foreground="{StaticResource Chalk}"
+        Background="{DynamicResource Slat}" Foreground="{DynamicResource Chalk}"
         FontFamily="{StaticResource Display}" FontSize="14">
     <Grid Margin="20">
         <Grid.ColumnDefinitions>
@@ -17,7 +17,7 @@
         </Grid.RowDefinitions>
 
         <ui:CameraView x:Name="View"/>
-        <TextBlock x:Name="Placeholder" Text="The camera is off." Foreground="{StaticResource Haze}" FontSize="16"
+        <TextBlock x:Name="Placeholder" Text="The camera is off." Foreground="{DynamicResource Haze}" FontSize="16"
                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
         <StackPanel Grid.Column="1" Margin="24,0,0,0">
@@ -35,13 +35,13 @@
         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,18,0,0">
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="CameraButton" Style="{StaticResource Primary}" Content="Turn on the camera" Click="Camera_Click" Width="180"/>
-                <Label Content="_Squats" Target="{Binding ElementName=SquatsBox}" Foreground="{StaticResource Chalk}" VerticalAlignment="Center" Margin="24,0,4,0"/>
+                <Label Content="_Squats" Target="{Binding ElementName=SquatsBox}" Foreground="{DynamicResource Chalk}" VerticalAlignment="Center" Margin="24,0,4,0"/>
                 <TextBox x:Name="SquatsBox" Style="{StaticResource Field}" Width="54" Text="10" MaxLength="3"/>
-                <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Foreground="{StaticResource Chalk}" VerticalAlignment="Center" Margin="16,0,4,0"/>
+                <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Foreground="{DynamicResource Chalk}" VerticalAlignment="Center" Margin="16,0,4,0"/>
                 <TextBox x:Name="NoteBox" Style="{StaticResource Field}" Width="240" Text="2 m" MaxLength="60"/>
                 <Button x:Name="RecordButton" Style="{StaticResource Quiet}" Content="Record the numbers" Click="Record_Click" Width="190" Margin="16,0,0,0" IsEnabled="False"/>
             </StackPanel>
-            <TextBlock x:Name="Status" Margin="0,14,0,0" Foreground="{StaticResource Haze}" TextWrapping="Wrap" MinHeight="38"
+            <TextBlock x:Name="Status" Margin="0,14,0,0" Foreground="{DynamicResource Haze}" TextWrapping="Wrap" MinHeight="38"
                        AutomationProperties.LiveSetting="Polite"
                        Text="A recording holds only numbers: when, and where the face was in the picture. Pictures are never saved."/>
         </StackPanel>

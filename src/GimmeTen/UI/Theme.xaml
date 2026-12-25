@@ -15,6 +15,8 @@
     <!-- Daylight. Look.cs replaces it with the light of this hour. -->
     <SolidColorBrush x:Key="Light" Color="#FFE3AE"/>
     <SolidColorBrush x:Key="OnLight" Color="#14191B"/>
+    <SolidColorBrush x:Key="Picked" Color="#3A4F57"/>
+    <SolidColorBrush x:Key="OnPicked" Color="#EEF3F1"/>
 
     <LinearGradientBrush x:Key="SlatShade" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Offset="0" Color="#213137"/>
@@ -26,6 +28,8 @@
     </LinearGradientBrush>
     <SolidColorBrush x:Key="Edge" Color="#22FFFFFF"/>
     <SolidColorBrush x:Key="Seam" Color="#90000000"/>
+    <!-- Around the card. Only contrast themes need it. -->
+    <SolidColorBrush x:Key="Frame" Color="Transparent"/>
 
     <!-- Comes with Windows, and was drawn for signs that are read from far away. -->
     <FontFamily x:Key="Display">Bahnschrift, Segoe UI</FontFamily>
@@ -34,7 +38,7 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <ui:Slot Stroke="{StaticResource Chalk}" Thick="2" Margin="-4"/>
+                    <ui:Slot Stroke="{DynamicResource Chalk}" Thick="2" Margin="-4"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -43,7 +47,33 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border BorderBrush="{StaticResource Chalk}" BorderThickness="2" CornerRadius="4" Margin="3"/>
+                    <Border BorderBrush="{DynamicResource Chalk}" BorderThickness="2" CornerRadius="4" Margin="3"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Only seen when a window is too high for the screen. -->
+    <Style TargetType="ScrollBar">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Border Background="{DynamicResource Room}">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent">
+                                                <ui:Slot Fill="{DynamicResource Outline}" Margin="4,3"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -51,15 +81,15 @@
 
     <Style x:Key="Small" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="Foreground" Value="{StaticResource Haze}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Haze}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="Margin" Value="0,3,0,0"/>
     </Style>
 
     <!-- One slat of a window. The window is as dark as the room, so there is a seam between two of them. -->
     <Style x:Key="Row" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource SlatShade}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+        <Setter Property="Background" Value="{DynamicResource SlatShade}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="Padding" Value="24,8"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
@@ -67,17 +97,17 @@
     </Style>
 
     <Style x:Key="RailBar" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource RailShade}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+        <Setter Property="Background" Value="{DynamicResource RailShade}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="Padding" Value="24,12"/>
     </Style>
 
     <!-- Quiet button; "Primary" is the one that is lit. -->
     <Style x:Key="Quiet" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/>
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="Height" Value="36"/>
         <Setter Property="Padding" Value="18,0"/>
@@ -106,7 +136,7 @@
     </Style>
 
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Quiet}">
-        <Setter Property="Foreground" Value="{StaticResource OnLight}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnLight}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Background" Value="{DynamicResource Light}"/>
         <Setter Property="BorderBrush" Value="{x:Null}"/>
@@ -114,7 +144,7 @@
 
     <!-- A whole row. The slot at its end is open or closed. -->
     <Style x:Key="Switch" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Padding" Value="24,8"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
@@ -123,7 +153,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Border Background="{StaticResource SlatShade}" BorderBrush="{StaticResource Edge}" BorderThickness="0,1,0,0">
+                    <Border Background="{DynamicResource SlatShade}" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0">
                         <Grid>
                             <Border x:Name="hover" Background="White" Opacity="0"/>
                             <Grid Margin="{TemplateBinding Padding}">
@@ -133,9 +163,9 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                <TextBlock x:Name="state" Grid.Column="1" Text="Off" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="state" Grid.Column="1" Text="Off" Foreground="{DynamicResource Haze}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                 <ui:Slot x:Name="slot" Grid.Column="2" Width="48" Height="16" VerticalAlignment="Center"
-                                         Fill="{StaticResource Room}" Stroke="{StaticResource Outline}"/>
+                                         Fill="{DynamicResource Room}" Stroke="{DynamicResource Outline}"/>
                             </Grid>
                         </Grid>
                     </Border>
@@ -147,7 +177,7 @@
                             <Setter TargetName="slot" Property="Fill" Value="{DynamicResource Light}"/>
                             <Setter TargetName="slot" Property="Stroke" Value="{x:Null}"/>
                             <Setter TargetName="state" Property="Text" Value="On"/>
-                            <Setter TargetName="state" Property="Foreground" Value="{StaticResource Chalk}"/>
+                            <Setter TargetName="state" Property="Foreground" Value="{DynamicResource Chalk}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -160,7 +190,7 @@
 
     <!-- One of a few values, side by side. -->
     <Style x:Key="Choice" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="Width" Value="54"/>
@@ -175,11 +205,11 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="back" Property="Fill" Value="{StaticResource Rail}"/>
+                            <Setter TargetName="back" Property="Fill" Value="{DynamicResource Rail}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="back" Property="Fill" Value="{DynamicResource Light}"/>
-                            <Setter Property="Foreground" Value="{StaticResource OnLight}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource OnLight}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -189,7 +219,7 @@
     </Style>
 
     <Style x:Key="PickerItem" TargetType="ComboBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -199,7 +229,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="back" Property="Background" Value="#3A4F57"/>
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource Picked}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource OnPicked}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -208,7 +239,7 @@
     </Style>
 
     <Style x:Key="Picker" TargetType="ComboBox">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRow}"/>
@@ -220,13 +251,13 @@
                         <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="back" Background="{StaticResource Slat}" BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="4">
-                                        <Path Data="M0,0 L4.5,4.5 9,0" Stroke="{StaticResource Haze}" StrokeThickness="1.6" HorizontalAlignment="Right"
+                                    <Border x:Name="back" Background="{DynamicResource Slat}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="4">
+                                        <Path Data="M0,0 L4.5,4.5 9,0" Stroke="{DynamicResource Haze}" StrokeThickness="1.6" HorizontalAlignment="Right"
                                               VerticalAlignment="Center" Margin="0,0,12,0"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="back" Property="Background" Value="{StaticResource Rail}"/>
+                                            <Setter TargetName="back" Property="Background" Value="{DynamicResource Rail}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -234,7 +265,7 @@
                         </ToggleButton>
                         <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,34,0"/>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-                            <Border Background="{StaticResource Rail}" BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="4" Padding="0,4" Margin="0,4,0,0"
+                            <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="4" Padding="0,4" Margin="0,4,0,0"
                                     MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -248,10 +279,10 @@
     </Style>
 
     <Style x:Key="Field" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
-        <Setter Property="CaretBrush" Value="{StaticResource Chalk}"/>
-        <Setter Property="Background" Value="{StaticResource Room}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Chalk}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Chalk}"/>
+        <Setter Property="Background" Value="{DynamicResource Room}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/>
         <Setter Property="Height" Value="36"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -262,7 +293,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource Chalk}"/>
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Chalk}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

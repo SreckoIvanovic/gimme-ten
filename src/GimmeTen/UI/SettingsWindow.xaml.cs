@@ -22,6 +22,7 @@ internal partial class SettingsWindow : Window
         (_settings, _stats) = (settings, stats);
         Look.Update();
         InitializeComponent();
+        Look.Grow(this, Rows);
         VersionText.Text = $"Gimme Ten {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} - If something hurts, skip the break.";
         AddChoices(IntervalChoices, IntervalLabel, Settings.IntervalChoices, (s, v) => s.IntervalMinutes = v);
         AddChoices(SquatChoices, SquatsLabel, Settings.SquatChoices, (s, v) => s.Squats = v);

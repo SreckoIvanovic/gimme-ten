@@ -23,6 +23,8 @@ internal partial class WarningCard : Window
     {
         Look.Update();
         InitializeComponent();
+        double scale = Look.Grow(this, All), around = 2 * All.Margin.Left;
+        (Width, Height) = (All.Width * scale + around, All.Height * scale + around);
         Message.Text = Texts.Card(squats);
         Time.Count = (int)BreakScheduler.CardTime.TotalSeconds;
         if (!canPostpone)

@@ -71,13 +71,15 @@ internal sealed class CameraView : FrameworkElement
             d.Pop();
         }
 
-        var (light, chalk) = (Look.Named("Light"), Look.Named("Chalk"));
+        var (light, chalk, room) = (Look.Named("Light"), Look.Named("Chalk"), Look.Named("Room"));
+        bool contrast = Look.Contrast != null; // then there is something of the background around every line, whatever the picture shows
         if (_line is { } y)
         {
             // A row of slots like the ones of the blind. They light up when the head is low enough.
             const double gap = 32, wide = 25, high = 6;
             bool low = _drop >= 1;
-            d.PushOpacity(low ? 1 : 0.6);
+            if (contrast) d.DrawRectangle(room, null, new Rect(0, top + (y * scale) - 10 * unit, area.Width, 20 * unit));
+            d.PushOpacity(low || contrast ? 1 : 0.6);
             for (double x = (gap - wide) / 2 * unit; x < area.Width; x += gap * unit)
                 Slot.Draw(d, new Rect(x, top + y * scale - high / 2 * unit, wide * unit, high * unit), low ? light : chalk);
             d.Pop();
@@ -86,7 +88,9 @@ internal sealed class CameraView : FrameworkElement
         {
             double size = Math.Max(f.Width, f.Height) * scale * 1.35;
             var middle = new Point(area.Width - (left + f.CenterX * scale), top + f.CenterY * scale);
-            d.DrawRoundedRectangle(null, new Pen(Ready ? light : chalk, 3 * unit), new Rect(middle.X - size / 2, middle.Y - size / 2, size, size), 6 * unit, 6 * unit);
+            var box = new Rect(middle.X - size / 2, middle.Y - size / 2, size, size);
+            if (contrast) d.DrawRoundedRectangle(null, new Pen(room, 11 * unit), box, 6 * unit, 6 * unit);
+            d.DrawRoundedRectangle(null, new Pen(Ready ? light : chalk, (contrast ? 5 : 3) * unit), box, 6 * unit, 6 * unit);
         }
     }
 }

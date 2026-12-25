@@ -22,8 +22,10 @@ internal static class Ui
         {
             // Not the App itself: that one would start working, with an icon next to the clock and everything.
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Theme.xaml", UriKind.Relative) });
-            Look.Clock = () => new DateTime(2026, 12, 25, 9, 30, 0);
+            app.Resources = new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Theme.xaml", UriKind.Relative) }; // as in App.xaml
+            Look.AskTime = () => new DateTime(2026, 12, 25, 9, 30, 0);
+            Look.AskScreen = () => new Size(1536, 816); // a laptop, without its taskbar
+            (Look.AskContrast, Look.AskTextScale) = (() => null, () => 1);
             ready.SetResult(Dispatcher.CurrentDispatcher);
             Dispatcher.Run();
         }) { IsBackground = true };
@@ -35,14 +37,34 @@ internal static class Ui
     /// <summary>On a thread that can have a user interface.</summary>
     public static Task Run(Action action) => Thread.Value.InvokeAsync(action).Task;
 
+    /// <summary>As if somebody had chosen these in Windows.</summary>
+    public static Task RunWith(ContrastTheme? theme, double textScale, Action action) => Run(() =>
+    {
+        (Look.AskContrast, Look.AskTextScale) = (() => theme, () => textScale);
+        try { action(); }
+        finally
+        {
+            (Look.AskContrast, Look.AskTextScale) = (() => null, () => 1);
+            Look.Update();
+        }
+    });
+
     /// <summary>Gives it the size it has on a screen like this.</summary>
     public static void Fit(FrameworkElement element, int width, int height, double scale)
     {
-        VisualTreeHelper.SetRootDpi(element, new DpiScale(scale, scale));
         var size = new Size(width / scale, height / scale);
+        element.Measure(size); // now it has its parts. Without a window, WPF doesn't tell the scale to those that are added later
+        VisualTreeHelper.SetRootDpi(element, new DpiScale(scale, scale));
         element.Measure(size);
         element.Arrange(new Rect(size));
         element.UpdateLayout();
+        Check(element);
+
+        void Check(DependencyObject part) // blinds are drawn in the pixels of the screen, so they have to know
+        {
+            if (part is Blind { Grid: not null } blind) Assert.Equal(scale, blind.PixelsPerUnit);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++) Check(VisualTreeHelper.GetChild(part, i));
+        }
     }
 
     /// <summary>What a window shows, without the window.</summary>
@@ -50,7 +72,7 @@ internal static class Ui
     {
         var content = (UIElement)window.Content;
         window.Content = null;
-        var host = new AdornerDecorator { Width = window.Width, Child = new System.Windows.Controls.Border { Background = window.Background, Child = content }, UseLayoutRounding = window.UseLayoutRounding };
+        var host = new AdornerDecorator { Width = window.Width, MaxHeight = window.MaxHeight, Child = new System.Windows.Controls.Border { Background = window.Background, Child = content }, UseLayoutRounding = window.UseLayoutRounding };
         foreach (var property in new[] { TextElement.FontFamilyProperty, TextElement.FontStretchProperty, TextElement.FontSizeProperty, TextElement.ForegroundProperty })
             host.SetValue(property, window.GetValue(property));
         return host;

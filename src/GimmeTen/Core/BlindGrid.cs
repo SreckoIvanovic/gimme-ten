@@ -14,8 +14,14 @@ public sealed record BlindGrid(int Width, int Height, int Pitch, int Gap, int Fl
 {
     private const double Joint = 0.35; // of a slat: the part with the slots, where it hooks into the next one
 
-    public double SlotWidth => Gap * 0.78;
-    public double SlotHeight => Pitch * 0.215;
+    /// <summary>
+    /// For contrast themes: the slats have no shade, and they are so far apart that a number is made of thick bars instead of
+    /// small slots.
+    /// </summary>
+    public bool Bars { get; init; }
+
+    public double SlotWidth => Bars ? Gap : Gap * 0.78;
+    public double SlotHeight => Pitch * (Bars ? 0.72 : 0.215);
 
     /// <summary>Counted from the rail up, so the first one is usually cut off by the edge of the screen.</summary>
     public int Rows => (Floor + Pitch - 1) / Pitch;
@@ -30,13 +36,14 @@ public sealed record BlindGrid(int Width, int Height, int Pitch, int Gap, int Fl
     /// </summary>
     public byte[] Paint(Rgb slat)
     {
-        double joint = Pitch * Joint, body = Pitch - joint, middle = body + joint / 2, r = SlotHeight / 2, straight = (SlotWidth - SlotHeight) / 2;
+        double joint = Bars ? Pitch : Pitch * Joint, body = Pitch - joint, middle = body + joint / 2;
+        double r = SlotHeight / 2, straight = Bars ? Gap : (SlotWidth - SlotHeight) / 2;
         int edge = Math.Max(1, Pitch / 34);
         var pixels = new byte[Pitch * Gap * 4];
         for (int y = 0, i = 0; y < Pitch; y++)
         {
             double t = y + 0.5;
-            double shade = y < edge ? 1.34 : t < body ? 1.10 - 0.24 * t / body : 0.72; // it is round, and lit from above
+            double shade = Bars ? 1 : y < edge ? 1.34 : t < body ? 1.10 - 0.24 * t / body : 0.72; // it is round, and lit from above
             for (int x = 0; x < Gap; x++, i += 4)
             {
                 double dx = Math.Max(0, Math.Abs(x + 0.5 - Gap / 2.0) - straight), dy = t - middle;
