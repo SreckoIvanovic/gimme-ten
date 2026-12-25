@@ -74,6 +74,7 @@ public partial class App : Application
             if (tryNow) _controller!.TryOut();
             await AutoStart.SetAsync(autoStart);
         };
+        window.Closed += (_, _) => GiveMemoryBack();
         window.Show();
         window.Activate();
     }
@@ -85,12 +86,18 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(_settings, _stats);
             _settingsWindow.TryWanted += _controller.TryOut;
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Closed += (_, _) => { _settingsWindow = null; GiveMemoryBack(); };
             _settingsWindow.Show();
         }
         if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
         _settingsWindow.Activate();
     }
+
+    /// <summary>From now on there is only the icon next to the clock.</summary>
+    private void GiveMemoryBack() => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+    {
+        if (!_controller!.OnBreak && _settingsWindow == null) NativeMethods.GiveMemoryBack();
+    });
 
     /// <summary>One break, for trying things out. It has its own rules: three squats and gone after 90 seconds.</summary>
     private void RunDemo()
