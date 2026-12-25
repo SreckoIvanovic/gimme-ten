@@ -123,7 +123,7 @@ public class CameraTests
         Assert.Equal(CameraProblem.Denied, CameraHeadSource.Classify(new UnauthorizedAccessException()));
 
     [Theory]
-    [InlineData(@"\\?\USB#VID_3277&PID_0034&MI_00#6&e2486c0&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\GLOBAL", false)]
+    [InlineData(@"\\?\USB#VID_1234&PID_5678&MI_00#6&1a2b3c4&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\GLOBAL", false)]
     [InlineData(@"\\?\SWD#VCAMDEVAPI#b1a1#{e5323777-f976-4f5b-9b55-b94699c46e44}\GLOBAL", true)]
     public void Virtual_cameras_are_recognized(string id, bool isVirtual) => Assert.Equal(isVirtual, CameraHeadSource.IsVirtual(id));
 }
