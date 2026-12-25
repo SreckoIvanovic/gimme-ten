@@ -1,7 +1,8 @@
-# Tries the finished app: one whole break with recorded squats instead of the camera, then the windows it opens. It fails if
-# something doesn't go as it should. For about 20 seconds it covers the screen.
+# Tries the finished app: one whole break with recorded squats instead of the camera, then the windows it opens, and every theme
+# in the settings. It fails if something doesn't go as it should. For about 20 seconds it covers the screen.
 param(
     [Parameter(Mandatory)][string]$Exe,
+    [string]$Theme = 'Shutter', # for the break
     [string]$Pictures # a folder for pictures of the screen
 )
 $ErrorActionPreference = 'Stop'
@@ -12,8 +13,8 @@ Add-Type -Namespace Native -Name Windows -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
 '@
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 if ($Pictures) {
-    Add-Type -AssemblyName System.Drawing, System.Windows.Forms
     New-Item -ItemType Directory -Force $Pictures | Out-Null
     $Pictures = Resolve-Path $Pictures
 }
@@ -51,10 +52,32 @@ function Wait-Window($App, [string]$Title) {
     throw "There is no window '$Title'."
 }
 
+# Chooses one theme after the other, the way a screen reader does it.
+function Test-Themes($Window) {
+    $isChoice = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::RadioButton)
+    $samples = @([Windows.Automation.AutomationElement]::FromHandle($Window).FindAll('Descendants', $isChoice) | Where-Object { $_.Current.Name -like 'Theme: *' })
+    if ([Windows.Forms.SystemInformation]::HighContrast) { # then the colours of Windows count, and there is nothing to choose
+        if ($samples) { throw 'There are themes to choose from, and none of them would change anything.' }
+        return
+    }
+    if ($samples.Count -lt 2) { throw 'There are no themes to choose from.' }
+    foreach ($sample in $samples) {
+        $name = $sample.Current.Name -replace '^Theme: '
+        $sample.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Start-Sleep 1 # until its blind has come down
+        $kept = (Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json).Theme
+        if ($kept -ne $name) { throw "$name was chosen, but the settings say $kept." }
+        Save-Screen "settings-$name"
+    }
+    "Themes: $($samples.Count)"
+}
+
 # Runs a part with a folder of its own for the app, and shows afterwards what the app wrote into its log.
 function Invoke-Part([string]$Name, [scriptblock]$Part) {
     "--- $Name"
     $script:data = Join-Path ([IO.Path]::GetTempPath()) "gimme-ten-$([guid]::NewGuid().ToString('n'))"
+    New-Item -ItemType Directory $data | Out-Null
+    @{ Theme = $Theme } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
     try { & $Part }
     finally {
         $script:log = Get-Content (Join-Path $data 'log.txt') -Encoding utf8
@@ -77,6 +100,8 @@ Invoke-Part 'a break' {
     if ($app.ExitCode -ne 0) { throw "The app ended with code $($app.ExitCode)." }
 }
 if (-not ($log -match 'Break ended: Completed, 3 squats')) { throw 'The break did not end with three squats.' }
+$expected = if ([Windows.Forms.SystemInformation]::HighContrast) { 'contrast' } else { $Theme }
+if (-not ($log -match "Theme: $expected$")) { throw "The theme of the break was not $expected." }
 
 Invoke-Part 'the windows' {
     $app = Start-App
@@ -86,9 +111,10 @@ Invoke-Part 'the windows' {
         $null = [Native.Windows]::PostMessage($welcome, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE: like the X
         $second = Start-App # a second one opens the settings of the first
         if (-not $second.WaitForExit(15000)) { Stop-Process -Id $second.Id -Force; throw 'The app runs twice.' }
-        $null = Wait-Window $app 'Gimme Ten settings'
+        $settings = Wait-Window $app 'Gimme Ten settings'
         Save-Screen 'settings'
         'The first start and the settings opened.'
+        Test-Themes $settings
     }
     finally { if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() } }
 }
