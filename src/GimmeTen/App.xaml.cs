@@ -117,8 +117,9 @@ public partial class App : Application
         window.Chosen += async (autoStart, tryNow) =>
         {
             _settings.Change(s => s.Welcomed = true);
-            if (tryNow) _controller!.TryOut();
             await AutoStart.SetAsync(autoStart);
+            await CameraAccess.CheckAsync(ask: true); // now, and not on top of the first break
+            if (tryNow) _controller!.TryOut();
         };
         window.Closed += (_, _) => GiveMemoryBack();
         window.Show();

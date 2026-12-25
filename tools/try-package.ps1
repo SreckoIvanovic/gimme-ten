@@ -45,6 +45,14 @@ function Start-Packaged([string]$Switches) {
 }
 function Invoke-Button($Window, [string]$Name) { (Find-Part $Window $Name)[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 
+# A server keeps the camera from all apps. This one has none, but Windows shall ask about it like it does at home.
+foreach ($hive in 'HKLM:', 'HKCU:') {
+    $key = "$hive\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+    "$hive had $((Get-ItemProperty $key -ErrorAction SilentlyContinue).Value)"
+    if (-not (Test-Path $key)) { $null = New-Item $key -Force }
+    Set-ItemProperty $key Value Allow
+}
+
 try {
     '--- the first start'
     $app = Start-Packaged
@@ -53,6 +61,12 @@ try {
     Wait-Log 'The camera is ' 10
     Invoke-Button $window 'No, see you in 45 minutes'
     Wait-Log 'Start with Windows: on' 10
+    Wait-Seconds 4
+    Save-Screen 'package-camera'
+    foreach ($top in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+        $buttons = $top.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Button)))
+        "$($top.Current.ClassName) '$($top.Current.Name)' of $((Get-Process -Id $top.Current.ProcessId).Name): $(($buttons | ForEach-Object { $_.Current.Name }) -join ' | ')"
+    }
     Assert (Test-Path (Join-Path $data 'settings.json')) 'The settings are somewhere else.'
     Assert (-not (Test-Path (Join-Path $env:APPDATA 'GimmeTen'))) 'It wrote something outside of its package.'
 
