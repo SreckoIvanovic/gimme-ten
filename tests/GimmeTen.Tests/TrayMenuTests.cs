@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using GimmeTen.Services;
 using GimmeTen.UI;
 using Forms = System.Windows.Forms;
 
@@ -51,6 +52,28 @@ public class TrayMenuTests
         Items(tray).Single(i => i.Text == item).PerformClick();
 
         Assert.Equal([expected], happened);
+    });
+
+    [Fact]
+    public Task Offers_not_to_wait_for_a_program_again() => Ui.Run(() =>
+    {
+        var never = new List<string>();
+        using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
+        tray.NeverWaitWanted += what => never.Add(what.ToString());
+        Forms.ToolStripMenuItem? Offered(Busy? what)
+        {
+            tray.Fill(new TrayState("The break is waiting", 0, false, true, false, what));
+            return Items(tray).SingleOrDefault(i => i.Text == "Never wait for this again");
+        }
+
+        Assert.Null(Offered(null));
+        Assert.Null(Offered(new Busy(null, "fills the screen")));
+        var item = Offered(new Busy("OBS Studio", "is using the microphone"))!;
+        item.PerformClick();
+
+        Assert.Equal(["OBS Studio is using the microphone"], never);
+        Assert.Equal("Never wait when OBS Studio is using the microphone", item.AccessibleName);
+        Assert.Null(Offered(null));
     });
 
     [Theory]

@@ -12,14 +12,14 @@ public class BusyDetectorTests
 
     private static string? NameOf(int process) => process switch { Discord => "Discord", Teams => "Microsoft Teams", Gone => null, _ => "Gimme Ten" };
 
-    private static Task<string?> Look(int[]? microphone = null, int[]? camera = null, bool fullscreen = false) =>
-        Look(() => microphone ?? [], () => camera ?? [], () => fullscreen);
+    private static Task<string?> Look(int[]? microphone = null, int[]? camera = null, int? fullscreen = null, params string[] ignored) =>
+        Look(() => microphone ?? [], () => camera ?? [], () => fullscreen, ignored);
 
-    private static async Task<string?> Look(Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<bool> fullscreen)
+    private static async Task<string?> Look(Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<int?> fullscreen, params string[] ignored)
     {
-        var busy = new BusyDetector(microphone, camera, NameOf, fullscreen);
+        var busy = new BusyDetector(microphone, camera, fullscreen, NameOf, ignored.Contains);
         await busy.Look();
-        return busy.Reason;
+        return busy.Reason?.ToString();
     }
 
     [Fact]
@@ -30,8 +30,22 @@ public class BusyDetectorTests
     {
         Assert.Equal("Discord is using the microphone", await Look(microphone: [Discord]));
         Assert.Equal("Microsoft Teams is using the camera", await Look(camera: [Teams]));
-        Assert.Equal("Discord is using the microphone", await Look(microphone: [Discord], camera: [Teams], fullscreen: true));
-        Assert.Equal("something fills the screen", await Look(fullscreen: true));
+        Assert.Equal("Discord is using the microphone", await Look(microphone: [Discord], camera: [Teams], fullscreen: Teams));
+        Assert.Equal("Microsoft Teams fills the screen", await Look(fullscreen: Teams));
+        Assert.Equal("something fills the screen", await Look(fullscreen: 0)); // Windows says so, but not what
+        Assert.Null(await Look(fullscreen: Gone));
+    }
+
+    [Fact]
+    public async Task Some_things_are_no_reason_to_wait()
+    {
+        const string Always = "Discord is using the microphone";
+
+        Assert.Null(await Look(microphone: [Discord], ignored: Always));
+        Assert.Equal("Microsoft Teams is using the microphone", await Look(microphone: [Discord, Teams], ignored: Always));
+        Assert.Equal("Discord is using the camera", await Look(microphone: [Discord], camera: [Discord], ignored: Always));
+        Assert.Equal("Discord fills the screen", await Look(microphone: [Discord], fullscreen: Discord, ignored: Always));
+        Assert.Equal("something fills the screen", await Look(fullscreen: 0, ignored: "Discord fills the screen"));
     }
 
     [Fact]
@@ -53,8 +67,8 @@ public class BusyDetectorTests
     {
         Func<IReadOnlyCollection<int>> broken = () => throw new DllNotFoundException("mfsensorgroup.dll");
 
-        Assert.Equal("Discord is using the camera", await Look(broken, () => [Discord], () => false));
-        Assert.Equal("something fills the screen", await Look(broken, broken, () => true));
+        Assert.Equal("Discord is using the camera", await Look(broken, () => [Discord], () => null));
+        Assert.Equal("something fills the screen", await Look(broken, broken, () => 0));
         Assert.Null(await Look(broken, broken, () => throw new InvalidOperationException()));
     }
 
@@ -63,7 +77,7 @@ public class BusyDetectorTests
     {
         using var answer = new ManualResetEventSlim();
         int asked = 0;
-        var busy = new BusyDetector(() => { asked++; answer.Wait(); return [Discord]; }, () => [], NameOf, () => false);
+        var busy = new BusyDetector(() => { asked++; answer.Wait(); return [Discord]; }, () => [], () => null, NameOf, _ => false);
 
         var first = busy.Look();
         Assert.True(busy.Look().IsCompleted);
@@ -71,11 +85,158 @@ public class BusyDetectorTests
         answer.Set();
         await first;
 
-        Assert.Equal((1, "Discord is using the microphone"), (asked, busy.Reason));
+        Assert.Equal((1, "Discord is using the microphone"), (asked, busy.Reason?.ToString()));
     }
 
     [Fact]
-    public Task Asking_the_real_Windows_never_throws() => new BusyDetector().Look();
+    public async Task An_answer_that_never_comes_does_not_hold_back_breaks_forever()
+    {
+        using var answer = new ManualResetEventSlim();
+        var time = new Clock();
+        bool stuck = false;
+        var busy = new BusyDetector(() => { if (stuck) answer.Wait(); return [Discord]; }, () => [], () => null, NameOf, _ => false, time);
+        await busy.Look();
+        stuck = true;
+        var last = busy.Look();
+
+        time.Now += TimeSpan.FromSeconds(50);
+        Assert.NotNull(busy.Reason);
+        time.Now += TimeSpan.FromSeconds(20);
+        Assert.Null(busy.Reason);
+
+        answer.Set();
+        await last;
+    }
+
+    [Fact]
+    public Task Asking_the_real_Windows_never_throws() => new BusyDetector(_ => false).Look();
+}
+
+/// <summary>Time that passes only when a test says so.</summary>
+internal sealed class Clock : TimeProvider
+{
+    public TimeSpan Now { get; set; } = TimeSpan.FromHours(1);
+    public override long GetTimestamp() => Now.Ticks;
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+}
+
+public class MicrophoneTests
+{
+    [Fact]
+    public void One_that_does_not_answer_does_not_hide_the_others()
+    {
+        void Ask(int device, HashSet<int> users)
+        {
+            if (device == 1) throw new InvalidOperationException("just unplugged");
+            users.Add(100 + device);
+        }
+
+        Assert.Equal([100, 102], Microphone.Each(3, Ask).Order());
+        Assert.Throws<InvalidOperationException>(() => Microphone.Each(2, (d, users) => { if (d == 1) Ask(d, users); })); // for the log
+        Assert.Empty(Microphone.Each(0, Ask));
+    }
+}
+
+public class CameraWatchTests
+{
+    private const int Discord = 10;
+
+    private sealed class Monitor(Action<int[]> report) : CameraWatch.IMonitor
+    {
+        public bool Works { get; set; } = true;
+        public int Started { get; private set; }
+        public void Report(params int[] users) => report(users);
+        public void Start() { if (!Works) throw new InvalidOperationException("Windows has restarted it"); Started++; }
+        public void Stop() { }
+    }
+
+    private readonly Clock _time = new();
+    private readonly List<Monitor> _monitors = [];
+    private bool _exists = true;
+    private readonly CameraWatch _watch;
+
+    public CameraWatchTests() => _watch = new CameraWatch(report =>
+    {
+        if (!_exists) throw new DllNotFoundException("mfsensorgroup.dll");
+        _monitors.Add(new Monitor(report));
+        return _monitors[^1];
+    }, _time);
+
+    [Fact]
+    public void Says_who_uses_it()
+    {
+        Assert.Empty(_watch.Users());
+        _monitors[0].Report(Discord);
+        Assert.Equal([Discord], _watch.Users());
+        _monitors[0].Report();
+        Assert.Empty(_watch.Users());
+        Assert.Equal((1, 1), (_monitors.Count, _monitors[0].Started));
+    }
+
+    [Fact]
+    public void Asks_again_after_a_minute_because_a_report_may_get_lost()
+    {
+        _watch.Users();
+        _monitors[0].Report(Discord);
+        _time.Now += TimeSpan.FromSeconds(59);
+        _watch.Users();
+        Assert.Equal(1, _monitors[0].Started);
+
+        _time.Now += TimeSpan.FromSeconds(1);
+
+        Assert.Equal([Discord], _watch.Users()); // until the new report is there
+        Assert.Equal(2, _monitors[0].Started);
+    }
+
+    [Fact]
+    public void A_monitor_that_stops_working_does_not_hold_back_breaks()
+    {
+        _watch.Users();
+        _monitors[0].Report(Discord);
+        _monitors[0].Works = false;
+        _time.Now += TimeSpan.FromMinutes(1);
+        Assert.Throws<InvalidOperationException>(() => _watch.Users());
+
+        Assert.Empty(_watch.Users());
+
+        _monitors[1].Report(Discord);
+        Assert.Equal([Discord], _watch.Users());
+    }
+
+    [Fact]
+    public void Where_there_is_none_it_tries_again_later()
+    {
+        _exists = false;
+        Assert.Throws<DllNotFoundException>(() => _watch.Users());
+        _exists = true; // Windows had only just started
+
+        _time.Now += TimeSpan.FromMinutes(9);
+        Assert.Empty(_watch.Users());
+        Assert.Empty(_monitors);
+
+        _time.Now += TimeSpan.FromMinutes(1);
+        _watch.Users();
+        Assert.Single(_monitors);
+    }
+}
+
+public class ProgramsTests
+{
+    [Fact]
+    public void Knows_who_started_a_program_and_what_people_call_it()
+    {
+        // Waits for a key that never comes.
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true };
+        using var program = System.Diagnostics.Process.Start(start)!;
+        try
+        {
+            Assert.Equal(Environment.ProcessId, NativeMethods.ParentOf(program.Handle));
+            Assert.Equal("Windows Command Processor", Programs.NameOf(program.Id));
+        }
+        finally { program.Kill(); }
+        program.WaitForExit();
+        Assert.Null(Programs.NameOf(program.Id));
+    }
 }
 
 public sealed class AutoStartTests : IDisposable

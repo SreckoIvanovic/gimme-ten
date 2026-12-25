@@ -7,16 +7,20 @@ namespace GimmeTen.UI;
 
 /// <summary>What the icon and its menu show.</summary>
 /// <param name="Part">How much of the time until the break is left, 1 to 0.</param>
-internal sealed record TrayState(string Status, double Part, bool Paused, bool CanStart, bool CanPostpone);
+/// <param name="WaitsFor">What holds back the break, or null when nothing does.</param>
+internal sealed record TrayState(string Status, double Part, bool Paused, bool CanStart, bool CanPostpone, Busy? WaitsFor = null);
 
 /// <summary>The icon next to the clock: a small window whose blind comes down until the break.</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon = new();
-    private readonly ToolStripMenuItem _status, _start, _postpone, _hour, _tomorrow, _resume, _quit, _stayOff;
+    private readonly ToolStripMenuItem _status, _never, _start, _postpone, _hour, _tomorrow, _resume, _quit, _stayOff;
+    private Busy? _waitsFor;
     private (int Step, bool Paused, bool Light, int Size) _drawn = (-1, false, false, 0);
 
     public event Action? StartWanted, PostponeWanted, PauseHourWanted, PauseUntilTomorrowWanted, ResumeWanted, SettingsWanted, QuitWanted, StayOffWanted;
+    /// <summary>No break should ever wait for this again.</summary>
+    public event Action<Busy>? NeverWaitWanted;
 
     /// <param name="startsWithWindows">Asked every time the menu opens, because it can be changed outside of the app.</param>
     public TrayIcon(Func<Task<bool>> startsWithWindows)
@@ -31,6 +35,8 @@ internal sealed class TrayIcon : IDisposable
         }
         _status = Add("Gimme Ten", null);
         _status.Enabled = false;
+        _never = Add(Texts.NeverWait, () => { if (_waitsFor is { } what) NeverWaitWanted?.Invoke(what); });
+        _never.Visible = false;
         menu.Items.Add(new ToolStripSeparator());
         _start = Add("Start now", () => StartWanted?.Invoke());
         _postpone = Add("In 5 minutes", () => PostponeWanted?.Invoke());
@@ -54,7 +60,9 @@ internal sealed class TrayIcon : IDisposable
         };
 
         _icon.ContextMenuStrip = menu;
-        _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) SettingsWanted?.Invoke(); };
+        void Open(object? sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) SettingsWanted?.Invoke(); }
+        _icon.MouseClick += Open;
+        _icon.MouseDoubleClick += Open; // the second click has taken the window from the front again
     }
 
     internal ContextMenuStrip Menu => _icon.ContextMenuStrip!;
@@ -70,14 +78,22 @@ internal sealed class TrayIcon : IDisposable
         if (menu.Font.Size != size) menu.Font = new Font("Segoe UI", size);
     }
 
-    public void Show(TrayState state)
+    /// <summary>The menu.</summary>
+    internal void Fill(TrayState state)
     {
         _status.Text = state.Status;
+        _waitsFor = state.WaitsFor;
+        _never.Visible = _waitsFor?.Program != null; // what has no name can't be told apart
+        _never.AccessibleName = Texts.NeverWaitWhen(_waitsFor?.ToString() ?? "");
         _start.Enabled = state.CanStart;
         _postpone.Visible = state.CanPostpone;
         _hour.Visible = _tomorrow.Visible = !state.Paused;
         _resume.Visible = state.Paused;
+    }
 
+    public void Show(TrayState state)
+    {
+        Fill(state);
         string tip = "Gimme Ten\n" + state.Status;
         if (tip.Length > 127) tip = tip[..127]; // Windows takes no more
         if (_icon.Text != tip) _icon.Text = tip;

@@ -16,12 +16,11 @@ internal static class Microphone
     /// <summary>Process ids. An app that is only open but not recording is not among them.</summary>
     public static IReadOnlyCollection<int> Users()
     {
-        var users = new HashSet<int>();
         using var enumerator = new Com<IMMDeviceEnumerator>(new MMDeviceEnumerator());
         using var devices = new Com<IMMDeviceCollection>(enumerator.Object.EnumAudioEndpoints(Capture, ActiveDevices));
-        for (uint d = 0; d < devices.Object.GetCount(); d++)
+        return Each((int)devices.Object.GetCount(), (d, users) =>
         {
-            using var device = new Com<IMMDevice>(devices.Object.Item(d));
+            using var device = new Com<IMMDevice>(devices.Object.Item((uint)d));
             using var manager = new Com<IAudioSessionManager2>(device.Object.Activate(typeof(IAudioSessionManager2).GUID, InProcess, IntPtr.Zero));
             using var sessions = new Com<IAudioSessionEnumerator>(manager.Object.GetSessionEnumerator());
             for (int s = 0; s < sessions.Object.GetCount(); s++)
@@ -29,8 +28,20 @@ internal static class Microphone
                 using var session = new Com<IAudioSessionControl2>(sessions.Object.GetSession(s));
                 if (session.Object.GetState() == Recording) users.Add((int)session.Object.GetProcessId());
             }
+        });
+    }
+
+    /// <summary>One microphone that can't answer, maybe because it is just being unplugged, doesn't hide what the others say.</summary>
+    internal static IReadOnlyCollection<int> Each(int devices, Action<int, HashSet<int>> ask)
+    {
+        var users = new HashSet<int>();
+        Exception? problem = null;
+        for (int d = 0; d < devices; d++)
+        {
+            try { ask(d, users); }
+            catch (Exception ex) { problem = ex; }
         }
-        return users;
+        return users.Count == 0 && problem != null ? throw problem : users;
     }
 
     /// <summary>Lets go of a Windows object right away: this is asked every few seconds, all day.</summary>

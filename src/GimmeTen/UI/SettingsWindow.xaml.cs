@@ -79,6 +79,7 @@ internal partial class SettingsWindow : Window
         foreach (RadioButton c in SquatChoices.Children) c.IsChecked = (int)c.Tag == s.Squats;
         PostponeSwitch.IsChecked = s.AllowPostpone;
         BusySwitch.IsChecked = s.WaitWhileBusy;
+        Exceptions.ItemsSource = s.WaitWhileBusy ? s.NeverWaitWhen : null;
         SoundSwitch.IsChecked = s.Sound;
         ShowCameraSwitch.IsChecked = s.ShowCamera;
         CameraPicker.SelectedItem = CameraPicker.Items.Cast<CameraInfo>().FirstOrDefault(c => c.Id == s.Camera, Automatic);
@@ -108,13 +109,18 @@ internal partial class SettingsWindow : Window
         finally { _showing = false; }
     }
 
-    private void Switch_Click(object sender, RoutedEventArgs e) => _settings.Change(s =>
+    // Each one only changes its own value: the others may have been edited in the file meanwhile.
+    private void Postpone_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.AllowPostpone = PostponeSwitch.IsChecked == true);
+    private void Busy_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.WaitWhileBusy = BusySwitch.IsChecked == true);
+    private void ShowCamera_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.ShowCamera = ShowCameraSwitch.IsChecked == true);
+    private void Sound_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.Sound = SoundSwitch.IsChecked == true);
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        s.AllowPostpone = PostponeSwitch.IsChecked == true;
-        s.WaitWhileBusy = BusySwitch.IsChecked == true;
-        s.Sound = SoundSwitch.IsChecked == true;
-        s.ShowCamera = ShowCameraSwitch.IsChecked == true;
-    });
+        if (((FrameworkElement)sender).DataContext is not string what) return;
+        _settings.Change(s => s.NeverWaitWhen = [.. s.NeverWaitWhen.Where(w => w != what)]);
+        BusySwitch.Focus(); // the button is gone, and the keyboard shouldn't start over at the top
+    }
 
     private async void AutoStart_Click(object sender, RoutedEventArgs e) => AutoStartSwitch.IsChecked = await AutoStart.SetAsync(AutoStartSwitch.IsChecked == true);
 

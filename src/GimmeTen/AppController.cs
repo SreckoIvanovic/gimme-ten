@@ -18,19 +18,20 @@ internal sealed class AppController : IDisposable
     private readonly Sounds _sounds;
     private readonly BreakScheduler _scheduler;
     private readonly ActivityMonitor _activity = new();
-    private readonly BusyDetector _busy = new();
+    private readonly BusyDetector _busy;
     private readonly TrayIcon _tray = new(AutoStart.IsOnAsync);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private BreakController? _break;
     private WarningCard? _card;
-    private string? _reason;
+    private Busy? _reason;
     private SchedulerState _logged;
     private int _looks;
 
     public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds)
     {
         (_options, _settings, _stats, _sounds) = (options, settings, stats, sounds);
+        _busy = new BusyDetector(what => _settings.Current.NeverWaitWhen.Contains(what));
         _scheduler = new BreakScheduler(TimeSpan.FromMinutes(settings.Current.IntervalMinutes), settings.Current.AllowPostpone);
         settings.Changed += s =>
         {
@@ -42,6 +43,12 @@ internal sealed class AppController : IDisposable
 
         _tray.StartWanted += StartNow;
         _tray.PostponeWanted += Postpone;
+        _tray.NeverWaitWanted += what =>
+        {
+            Log.Write($"Never waiting any more when {what}");
+            _settings.Change(s => s.NeverWaitWhen = [.. s.NeverWaitWhen, what.ToString()]);
+            _ = _busy.Look(); // not only in three seconds
+        };
         _tray.PauseHourWanted += () => PauseUntil(DateTimeOffset.Now.AddHours(1));
         _tray.PauseUntilTomorrowWanted += () => PauseUntil(Tomorrow(DateTime.Now));
         _tray.ResumeWanted += () => PauseUntil(null);
@@ -88,7 +95,7 @@ internal sealed class AppController : IDisposable
         ShowState();
         if (_scheduler.State == _logged) return;
         _logged = _scheduler.State;
-        Log.Write(Texts.Status(_logged, _scheduler.Left, _reason, DateTime.Now + _scheduler.PauseLeft, DateTime.Now));
+        Log.Write(Texts.Status(_logged, _scheduler.Left, _reason?.ToString(), DateTime.Now + _scheduler.PauseLeft, DateTime.Now));
     }
 
     private void ShowState()
@@ -96,8 +103,9 @@ internal sealed class AppController : IDisposable
         var s = _scheduler;
         bool paused = s.State == SchedulerState.Paused;
         var pausedUntil = DateTime.Now + s.PauseLeft;
-        string status = Texts.Status(s.State, s.Left, _reason, pausedUntil, DateTime.Now);
-        _tray.Show(new TrayState(status, s.State == SchedulerState.OnBreak ? 0 : s.Left / s.Interval, paused, s.State != SchedulerState.OnBreak, s.CanPostpone));
+        string status = Texts.Status(s.State, s.Left, _reason?.ToString(), pausedUntil, DateTime.Now);
+        _tray.Show(new TrayState(status, s.State == SchedulerState.OnBreak ? 0 : s.Left / s.Interval, paused, s.State != SchedulerState.OnBreak, s.CanPostpone,
+            s.State == SchedulerState.Waiting ? _reason : null));
     }
 
     // ---- what the person does ------------------------------------------------------------------------------------

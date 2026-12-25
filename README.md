@@ -31,6 +31,7 @@ comes down like a blind, you do ten squats, and it goes back up.
 - **Counts for real.** The camera follows your head. Half squats, leaning towards the screen and sitting down don't count.
 - **Never out of the blue.** A small card announces every break 30 seconds ahead, with "Start now" and "In 5 minutes" (once per break).
 - **Waits while you're busy.** During calls, films, games and presentations it holds the break back until a minute after you're done.
+  The menu says which program it is waiting for. Some never let go of the microphone, so you can tell it not to wait for one again.
 - **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already.
 - **Always a way out.** Hold `Esc` for three seconds, in any situation. Nothing is locked: Alt+Tab and the Task Manager keep working.
 - **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor. The
@@ -73,7 +74,8 @@ The app lives next to the clock. Its icon is a small window, and the blind in it
 | Get out of a break | Hold `Esc` for three seconds, or hold the button at the bottom |
 | Leave me alone for a while | Right-click the icon, **Pause for 1 hour** or **Pause until tomorrow** |
 | Turn it off completely | Right-click the icon, **Quit and stay off**. It doesn't come back until you start it yourself |
-| Settings | Double-click the icon, or start the app again |
+| Settings | Click the icon, or start the app again |
+| Something that breaks should never wait for | Right-click the icon while the break is waiting, **Never wait for this again** |
 
 For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. One metre is enough too, if the screen is
 tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and starts counting
@@ -143,8 +145,6 @@ your screen stays free.
 - **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other eleven were measured, and
   tried with recorded squats.
 - **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
-- **Programs that never let go of the microphone,** such as OBS or some headset software. That looks like a call that doesn't end, so
-  the break waits. The menu says which program it is, and the waiting can be turned off in the settings.
 - **Very small rooms.** At one metre the screen has to be tilted just right, and a deep squat can still leave the picture.
 
 Planned before 1.0: all of the above, an overview by week, more exercises, more languages, ready-made downloads and the

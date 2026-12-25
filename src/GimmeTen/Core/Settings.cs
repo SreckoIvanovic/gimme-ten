@@ -11,6 +11,10 @@ public sealed class Settings
     public bool AllowPostpone { get; set; } = true;
     /// <summary>No break during calls and over films, games and presentations.</summary>
     public bool WaitWhileBusy { get; set; } = true;
+    /// <summary>
+    /// But never for these, in the words of the menu: "OBS Studio is using the microphone". Some programs do that all day.
+    /// </summary>
+    public List<string> NeverWaitWhen { get; set; } = [];
     public bool Sound { get; set; } = true;
     /// <summary>False: only the number, without the camera picture.</summary>
     public bool ShowCamera { get; set; } = true;
@@ -31,6 +35,7 @@ public sealed class Settings
     {
         IntervalMinutes = Math.Clamp(IntervalMinutes, 1, 480);
         Squats = Math.Clamp(Squats, 1, 50);
+        NeverWaitWhen = [.. (NeverWaitWhen ?? []).Where(w => !string.IsNullOrWhiteSpace(w)).Distinct()];
         Scene ??= Scenes.Blind.Name;
         Theme ??= Themes.Shutter.Name;
         Camera ??= "";

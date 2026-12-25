@@ -70,7 +70,7 @@ internal static class Texts
 
     // ---- outside of a break --------------------------------------------------------------------------------------
 
-    /// <param name="reason">What the break is waiting for, from <c>BusyDetector</c>.</param>
+    /// <param name="reason">What the break is waiting for, see <c>Busy</c>.</param>
     /// <param name="pausedUntil">Local time.</param>
     public static string Status(SchedulerState state, TimeSpan left, string? reason, DateTime pausedUntil, DateTime now) => state switch
     {
@@ -80,6 +80,10 @@ internal static class Texts
         _ when left < TimeSpan.FromSeconds(59.5) => "Next break in less than a minute",
         _ => $"Next break in {Math.Round(left.TotalMinutes):0} min",
     };
+
+    /// <summary>Right below the status, so "this" is what is written there.</summary>
+    public const string NeverWait = "Never wait for this again";
+    public static string NeverWaitWhen(string what) => $"Never wait when {what}";
 
     public static string Today(DayStats day) => day.Breaks == 0 ? "No breaks yet today"
         : $"{day.Breaks} {(day.Breaks == 1 ? "break" : "breaks")} and {day.Squats} squats today";

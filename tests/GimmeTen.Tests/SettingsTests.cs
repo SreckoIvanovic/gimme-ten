@@ -128,6 +128,18 @@ public sealed class SettingsTests : TempFolder
         Assert.Equal((scene, theme), (Load().Scene, Load().Theme));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null, \"\", \"  \"]")]
+    [InlineData("[\"OBS Studio is using the microphone\", \"OBS Studio is using the microphone\"]", "OBS Studio is using the microphone")]
+    public void What_breaks_never_wait_for_is_a_clean_list(string written, params string[] used)
+    {
+        Write($$"""{ "NeverWaitWhen": {{written}} }""");
+
+        Assert.Equal(used, Load().NeverWaitWhen);
+    }
+
     [Fact]
     public void A_pause_survives_a_restart()
     {

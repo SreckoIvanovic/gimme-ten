@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace GimmeTen.Services;
@@ -7,51 +6,80 @@ namespace GimmeTen.Services;
 /// Which programs are getting pictures from a camera right now. Windows tells by itself whenever that changes. The camera
 /// is never opened for this.
 /// </summary>
-internal sealed class CameraWatch
+internal sealed class CameraWatch(Func<Action<int[]>, CameraWatch.IMonitor> create, TimeProvider? time = null)
 {
-    private const uint MediaFoundationVersion = 0x00020070, NoSockets = 1;
-    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(1);
+    /// <summary>What reports to us. Windows, or something that stands in for it in a test.</summary>
+    internal interface IMonitor
+    {
+        void Start();
+        void Stop();
+    }
 
-    private readonly Reports _reports = new();
-    private IMFSensorActivityMonitor? _monitor;
-    private bool _tried;
-    private long _asked;
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(1), TryAgainAfter = TimeSpan.FromMinutes(10);
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private volatile int[] _users = [];
+    private IMonitor? _monitor;
+    private long? _asked;
+
+    public CameraWatch() : this(report => new WindowsMonitor(report)) { }
 
     /// <summary>Process ids. For background threads, one at a time: the first call wakes up the media part of Windows.</summary>
     public IReadOnlyCollection<int> Users()
     {
-        if (!_tried)
+        var since = _asked is { } asked ? _time.GetElapsedTime(asked) : TimeSpan.MaxValue;
+        if (_monitor == null)
         {
-            _tried = true; // where it doesn't work, it never will: some editions of Windows come without the media part
-            Marshal.ThrowExceptionForHR(MFStartup(MediaFoundationVersion, NoSockets));
-            var monitor = MFCreateSensorActivityMonitor(_reports);
+            // Some editions of Windows come without the media part. Others are only not ready yet, right after they have started.
+            if (since < TryAgainAfter) return [];
+            _asked = _time.GetTimestamp();
+            var monitor = create(users => _users = users);
             monitor.Start();
-            (_monitor, _asked) = (monitor, Stopwatch.GetTimestamp());
+            _monitor = monitor;
         }
-        else if (_monitor != null && _reports.Users.Length > 0 && Stopwatch.GetElapsedTime(_asked) > AskAgainAfter)
+        else if (_users.Length > 0 && since >= AskAgainAfter)
         {
             // Starting over brings a fresh report. One that got lost would otherwise hold back breaks forever.
-            _asked = Stopwatch.GetTimestamp();
-            int[] users = _reports.Users;
-            _monitor.Stop();
-            _monitor.Start();
+            int[] users = _users;
+            _asked = _time.GetTimestamp();
+            try
+            {
+                _monitor.Stop();
+                _monitor.Start();
+            }
+            catch
+            {
+                (_monitor, _users, _asked) = (null, [], null); // this one says nothing any more. The next look begins with a new one
+                throw;
+            }
             return users;
         }
-        return _reports.Users;
+        return _users;
+    }
+
+    private sealed class WindowsMonitor : IMonitor
+    {
+        private readonly IMFSensorActivityMonitor _monitor;
+
+        public WindowsMonitor(Action<int[]> report)
+        {
+            Marshal.ThrowExceptionForHR(MFStartup(MediaFoundationVersion, NoSockets));
+            _monitor = MFCreateSensorActivityMonitor(new Reports(report));
+        }
+
+        public void Start() => _monitor.Start();
+        public void Stop() => _monitor.Stop();
     }
 
     /// <summary>Every report is complete: all cameras in use, and all programs that use them.</summary>
-    private sealed class Reports : IMFSensorActivitiesReportCallback
+    private sealed class Reports(Action<int[]> report) : IMFSensorActivitiesReportCallback
     {
-        private volatile int[] _users = [];
-        public int[] Users => _users;
-
-        public void OnActivitiesReport(IMFSensorActivitiesReport report)
+        public void OnActivitiesReport(IMFSensorActivitiesReport activities)
         {
             var users = new HashSet<int>();
-            for (uint c = 0; c < report.GetCount(); c++)
+            for (uint c = 0; c < activities.GetCount(); c++)
             {
-                var camera = report.GetActivityReport(c);
+                var camera = activities.GetActivityReport(c);
                 for (uint p = 0; p < camera.GetProcessCount(); p++)
                 {
                     // Programs that only look which cameras there are, like Discord when it starts, get no pictures.
@@ -59,12 +87,13 @@ internal sealed class CameraWatch
                     if (program.GetStreamingState()) users.Add((int)program.GetProcessId());
                 }
             }
-            _users = [.. users];
+            report([.. users]);
         }
     }
 
     // ---- mfidl.h. The order of the methods matters, the ones not used here are only named. ---------------------------
 
+    private const uint MediaFoundationVersion = 0x00020070, NoSockets = 1;
     [DllImport("mfplat.dll")] private static extern int MFStartup(uint version, uint flags);
     [DllImport("mfsensorgroup.dll", PreserveSig = false)]
     private static extern IMFSensorActivityMonitor MFCreateSensorActivityMonitor(IMFSensorActivitiesReportCallback callback);

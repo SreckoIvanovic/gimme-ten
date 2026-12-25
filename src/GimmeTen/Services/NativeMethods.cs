@@ -105,6 +105,8 @@ internal static class NativeMethods
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? kind, string? title);
+
     public static string ClassName(IntPtr hWnd)
     {
         var name = new System.Text.StringBuilder(128);
@@ -119,6 +121,15 @@ internal static class NativeMethods
         if (!GetMonitorInfo(MonitorFromWindow(hWnd, 2), ref info) || !GetWindowRect(hWnd, out var r)) return false;
         bool covers = r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom;
         return covers && (GetWindowLongPtr(hWnd, GWL_STYLE).ToInt64() & WS_CAPTION) != WS_CAPTION;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct PROCESS_BASIC_INFORMATION { public IntPtr ExitStatus, Environment, Affinity, Priority, Id, Parent; }
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr process, int what, ref PROCESS_BASIC_INFORMATION answer, int size, out int length);
+    /// <summary>Id of the process that started this one, or 0.</summary>
+    public static int ParentOf(IntPtr process)
+    {
+        var answer = new PROCESS_BASIC_INFORMATION();
+        return NtQueryInformationProcess(process, 0, ref answer, Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(), out _) == 0 ? (int)answer.Parent : 0;
     }
 
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);

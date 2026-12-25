@@ -16,9 +16,9 @@ code, so nothing it sees or stores is sent anywhere, and the developer does not 
 
 These files are in `%APPDATA%\GimmeTen` (or, for a Microsoft Store version, in the app's own folder under `%LOCALAPPDATA%\Packages`):
 
-- `settings.json`: your settings.
+- `settings.json`: your settings. If you tell the app never to wait for a program again, its name is in there too.
 - `stats.json`: how many breaks and squats you did on which day.
-- `log.txt`: a small diagnostic log, for example when a break started and how it ended.
+- `log.txt`: a small diagnostic log, for example when a break started and how it ended, or which program it had to wait for.
 - `recordings`: only if you use the camera check window. Numbers only: the time, and the position and size of the face.
 
 ## What it looks at to choose a good moment
