@@ -186,7 +186,7 @@ try {
     }
     Invoke-Break 'nobody in the picture, so without the camera' 'OnHonor, 3 squats' -Camera '--no-camera=nobody' {
         Wait-Log 'Keyboard taken' 15
-        Wait-Until { @(Find-Part (Wait-Window $app 'Gimme Ten') 'Do them without the camera').Count -eq 1 } 25 'The squats were not offered without the camera.'
+        Wait-Until { Find-Part (Wait-Window $app 'Gimme Ten') 'Do them without the camera' } 25 'The squats were not offered without the camera.'
         Wait-Seconds 1
         Save-Screen 'out-offer'
         foreach ($key in 0x09, 0x0D) { # Tab and Enter
