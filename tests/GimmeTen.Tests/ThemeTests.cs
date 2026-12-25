@@ -56,10 +56,10 @@ public class ThemeTests : TempFolder
     [MemberData(nameof(Names))]
     public async Task The_number_can_be_seen_from_afar(string name)
     {
-        var usual = Look.AskTime;
         foreach (int hour in new[] { 2, 6, 9, 13, 19 })
             await Ui.RunIn(Themes.Named(name), () =>
             {
+                var usual = Look.AskTime; // not earlier: before the first test it is still the real time
                 Look.AskTime = () => new DateTime(2026, 12, 25, hour, 30, 0);
                 try
                 {

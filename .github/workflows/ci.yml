@@ -41,7 +41,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [as usual, in a bright theme, with a contrast theme and larger text]
+        look: [as usual, in a bright theme, with a contrast theme and larger text, in a lift, with the sun, with a balloon, under bridges]
+        include:
+          - { look: in a bright theme, theme: Trellis }
+          - { look: in a lift, theme: Lift }
+          - { look: with the sun, theme: Sun }
+          - { look: with a balloon, theme: Balloon }
+          - { look: under bridges, theme: Bridges }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -53,7 +59,7 @@ jobs:
         if: matrix.look == 'with a contrast theme and larger text'
         run: ./tools/easier-to-see.ps1
       - name: Three recorded squats without a camera, then the windows
-        run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.look == 'in a bright theme' && 'Trellis' || 'Shutter' }} -Pictures pictures
+        run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.theme || 'Shutter' }} -Pictures pictures
       - name: Keep pictures of the screen
         if: always()
         uses: actions/upload-artifact@v7
