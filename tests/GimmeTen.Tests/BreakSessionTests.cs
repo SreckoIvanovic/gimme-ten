@@ -360,6 +360,48 @@ public class BreakSessionTests
     }
 
     [Fact]
+    public void A_computer_that_was_too_busy_is_not_a_camera_that_sends_nothing()
+    {
+        var stage = new Stage().Wait(0.5);
+        stage.Now += 20; // not a single frame: something else needed the whole processor
+        stage.Wait(1);
+        Assert.True(stage.Session.NeedsCamera);
+
+        stage.Watch(new Person { Face = 80 }.Moves(12, Squats(start: 2, count: 3)));
+        stage.Now += 40;
+        stage.Watch(new Person { Face = 80 }.Moves(33, Squats(start: 2, count: 7)));
+
+        Assert.Equal([BreakOutcome.Completed], stage.Outcomes);
+        Assert.DoesNotContain(BreakHint.NoFace, stage.Hints);
+    }
+
+    [Fact]
+    public void Squats_on_their_honor_wait_for_a_computer_that_is_too_busy_to_show_them()
+    {
+        var stage = new Stage();
+        stage.Session.CameraFailed(CameraProblem.Missing);
+        stage.Wait(10);
+        stage.Now += 30;
+        stage.Wait(45);
+        Assert.Empty(stage.Outcomes);
+
+        stage.Wait(10);
+        Assert.Equal([BreakOutcome.OnHonor], stage.Outcomes);
+    }
+
+    [Fact]
+    public void A_break_takes_five_minutes_at_most_however_busy_the_computer_is()
+    {
+        var stage = new Stage().Nobody(100);
+        stage.Now += 150;
+        stage.Nobody(49);
+        Assert.Empty(stage.Outcomes);
+
+        stage.Nobody(2);
+        Assert.Equal([BreakOutcome.TimedOut], stage.Outcomes);
+    }
+
+    [Fact]
     public void A_camera_that_dies_half_way_leaves_time_for_the_rest()
     {
         var stage = new Stage().Watch(new Person { Face = 80 }.Moves(15, Squats(start: 2, count: 4)));

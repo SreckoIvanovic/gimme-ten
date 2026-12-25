@@ -29,6 +29,15 @@ public class HoldToSkipTests
     }
 
     [Fact]
+    public void A_frame_that_took_very_long_is_not_enough()
+    {
+        var hold = new HoldToSkip();
+
+        Assert.False(hold.Update(true, 20));
+        Assert.InRange(hold.Progress, 0.1, 0.5);
+    }
+
+    [Fact]
     public void Says_so_only_once()
     {
         var hold = new HoldToSkip();

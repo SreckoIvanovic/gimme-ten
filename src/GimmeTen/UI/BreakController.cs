@@ -33,11 +33,12 @@ internal sealed class BreakController
     private const double StopsTyping = 3; // seconds, plenty for anyone to notice the cover
     private const double Pretends = 5;    // seconds until Hang and Fail begin
 
+    private static readonly Process App = Process.GetCurrentProcess();
     private static readonly Watchdog Dog = new(HangSeconds, BreakSession.MaxSeconds + 30, reason =>
     {
         Log.Write("Watchdog: " + reason + ". Closing the app.");
         try { Closing?.Invoke(); }
-        finally { Process.GetCurrentProcess().Kill(); }
+        finally { App.Kill(); }
     });
 
     private readonly BreakPlan _plan;
@@ -93,6 +94,7 @@ internal sealed class BreakController
         Log.Write($"Break: {_plan.Squats} squats");
         _ui.UnhandledException += OnError;
         Dog.Arm();
+        GoFirst(true);
         NativeMethods.KeepScreenOn(true);
         CoverScreens();
         Log.Write("Scene: " + Look.Scene.Name);
@@ -102,6 +104,16 @@ internal sealed class BreakController
         _timer.Tick += (_, _) => Frame(); // keeps going when nothing is being drawn
         _timer.Start();
         _ = StartCameraAsync();
+    }
+
+    /// <summary>
+    /// Whatever else keeps the computer busy, somebody stands in front of a covered screen now. Without this, the cover can take
+    /// ten seconds to come, and the watchdog thinks that the app hangs.
+    /// </summary>
+    private void GoFirst(bool yes)
+    {
+        try { App.PriorityClass = yes ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal; }
+        catch (Exception ex) { Log.Write("Priority: " + ex.Message); }
     }
 
     /// <summary>The computer is being locked, put to sleep or shut down.</summary>
@@ -280,6 +292,7 @@ internal sealed class BreakController
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreensChanged;
         ReleaseCamera();
         NativeMethods.KeepScreenOn(false);
+        GoFirst(false);
         Dog.Disarm();
         if (_seen.Count > 0) _plan.Record!(new HeadRecording(_counted, $"a break: {_session.Outcome}", _seen));
         Ended?.Invoke(new BreakResult(_session.Outcome ?? BreakOutcome.Interrupted, _session.Count, _camera.CameraId));

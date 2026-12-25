@@ -117,7 +117,7 @@ exactly what the counter saw, so it helps a lot in an [issue](https://github.com
 - **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
 - **If something goes wrong:** the break ends at once, and the cover goes away. If the app hangs, a watchdog on its own thread closes it after
   ten seconds, and the cover with it. Then the app starts again, but if it hangs once more, it stays closed. No break takes longer than
-  five minutes.
+  five minutes. As long as the screen is covered, the app goes before other programs, so it isn't stuck on a computer that is busy.
 
 ## Build from source
 

@@ -136,6 +136,8 @@ internal sealed class HiddenApp : IDisposable
         }
     }
 
+    public ProcessPriorityClass Priority { get { _app.Refresh(); return _app.PriorityClass; } }
+
     /// <summary>Waits until it ends by itself.</summary>
     /// <returns>Its exit code.</returns>
     public async Task<int> Ended(int seconds = 60)

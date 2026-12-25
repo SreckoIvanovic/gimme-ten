@@ -50,10 +50,11 @@ public sealed class BreakSession
     private const double HintSeconds = 0.5;     // a hint has to be true for this long, so they don't flicker
     private const double DeeperSeconds = 2.5;
     private const double OutOfSight = 0.3;      // a gap in which the head can have been somewhere else
+    private const double LongestFrame = 1;      // seconds; after a longer one, the computer had no time for this app
 
     private readonly SquatCounter _counter;
     private readonly Placement _placement = new();
-    private double _now, _lastFrame, _lastFace, _progress, _countdownEnds, _doneAt;
+    private double _real, _now, _lastFrame, _lastFace, _progress, _countdownEnds, _doneAt;
     private double _deeperUntil = double.NegativeInfinity, _deepest, _lastDepth;
     private bool _turnedUnseen;
     private BreakHint _candidate = BreakHint.StandUp;
@@ -114,14 +115,16 @@ public sealed class BreakSession
     /// <param name="now">Seconds since the break started.</param>
     public void Tick(double now)
     {
-        _now = now;
+        // While the computer was too busy for this app, nobody could see or do anything. That's not the fault of the camera.
+        _now += Math.Min(now - _real, LongestFrame);
+        _real = now;
         if (Phase is BreakPhase.Over) return;
         if (Phase is BreakPhase.Done)
         {
             if (_now - _doneAt >= DoneSeconds) Phase = BreakPhase.Over;
             return;
         }
-        if (_now >= _maxSeconds) { End(BreakOutcome.TimedOut); return; }
+        if (_real >= _maxSeconds) { End(BreakOutcome.TimedOut); return; }
         if (Phase is BreakPhase.Countdown)
         {
             if (_now >= _countdownEnds) End(BreakOutcome.OnHonor);

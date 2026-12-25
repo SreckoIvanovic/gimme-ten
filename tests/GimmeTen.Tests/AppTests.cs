@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace GimmeTen.Tests;
 
 // Whole breaks in the app itself, see HiddenApp. Each one takes its time, so each has a class of its own: those run at once.
@@ -171,6 +173,23 @@ public class SigningOutTests : TempFolder
 
 public class FailingAppTests : TempFolder
 {
+    [Fact]
+    public async Task During_a_break_it_goes_before_other_programs_and_afterwards_it_does_not()
+    {
+        Write("settings.json", "{ \"Welcomed\": true }");
+        using var app = new HiddenApp(Folder, "--no-camera", "--fail"); // that ends the break after five seconds
+        await app.Wrote("Started (pid ");
+        Assert.Equal(ProcessPriorityClass.Normal, app.Priority);
+
+        await app.PressInSettings("Try 3 squats");
+        await app.Wrote("Camera on");
+        Assert.Equal(ProcessPriorityClass.AboveNormal, app.Priority);
+
+        await app.Wrote("Break ended: Interrupted");
+        for (int i = 0; i < 50 && app.Priority != ProcessPriorityClass.Normal; i++) await Task.Delay(100);
+        Assert.Equal(ProcessPriorityClass.Normal, app.Priority);
+    }
+
     [Fact]
     public async Task An_app_in_which_something_goes_wrong_gives_the_screen_back()
     {
