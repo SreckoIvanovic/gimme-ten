@@ -6,33 +6,75 @@ namespace GimmeTen.Tests;
 
 public class BusyDetectorTests
 {
-    private const long Boot = 1000;
-    private const string Self = @"C:#Apps#GimmeTen.exe";
+    private const int Discord = 10, Teams = 11, Gone = 12;
+    private static readonly int Self = Environment.ProcessId;
 
-    private static string? Using(params DeviceUse[] uses) => BusyDetector.Using(uses, Self, Boot, name => name != "Crashed");
+    private static string? NameOf(int process) => process switch { Discord => "Discord", Teams => "Microsoft Teams", Gone => null, _ => "Gimme Ten" };
 
-    [Fact]
-    public void Nobody_uses_it() => Assert.Null(Using(new DeviceUse(@"C:#Apps#Discord.exe", false, 2000, 3000), new DeviceUse("MSTeams_8wekyb3d8bbwe", true, 0, 0)));
+    private static Task<string?> Look(int[]? microphone = null, int[]? camera = null, bool fullscreen = false) =>
+        Look(() => microphone ?? [], () => camera ?? [], () => fullscreen);
 
-    [Theory]
-    [InlineData(@"C:#Users#x#AppData#Local#Discord#app-1.0.9240#Discord.exe", false, "Discord")]
-    [InlineData(@"C:#Program Files#Google#Chrome#Application#chrome.exe", false, "Chrome")]
-    [InlineData("MSTeams_8wekyb3d8bbwe", true, "MSTeams")]
-    [InlineData("Microsoft.WindowsCamera_8wekyb3d8bbwe", true, "WindowsCamera")]
-    public void Someone_does(string app, bool packaged, string name) => Assert.Equal(name, Using(new DeviceUse(app, packaged, 2000, 0)));
-
-    [Fact]
-    public void This_app_does_not_count() => Assert.Null(Using(new DeviceUse(Self.ToUpperInvariant(), false, 2000, 0)));
-
-    [Fact]
-    public void Leftovers_of_crashed_apps_do_not_hold_back_breaks_forever()
+    private static async Task<string?> Look(Func<IReadOnlyCollection<int>> microphone, Func<IReadOnlyCollection<int>> camera, Func<bool> fullscreen)
     {
-        Assert.Null(Using(new DeviceUse(@"C:#Apps#Crashed.exe", false, 2000, 0)));
-        Assert.Null(Using(new DeviceUse("MSTeams_8wekyb3d8bbwe", true, Boot - 1, 0)));
+        var busy = new BusyDetector(microphone, camera, NameOf, fullscreen);
+        await busy.Look();
+        return busy.Reason;
     }
 
     [Fact]
-    public void Asking_the_real_Windows_never_throws() => new BusyDetector().Reason();
+    public async Task Nobody_uses_anything() => Assert.Null(await Look());
+
+    [Fact]
+    public async Task Someone_does()
+    {
+        Assert.Equal("Discord is using the microphone", await Look(microphone: [Discord]));
+        Assert.Equal("Microsoft Teams is using the camera", await Look(camera: [Teams]));
+        Assert.Equal("Discord is using the microphone", await Look(microphone: [Discord], camera: [Teams], fullscreen: true));
+        Assert.Equal("something fills the screen", await Look(fullscreen: true));
+    }
+
+    [Fact]
+    public async Task This_app_does_not_count()
+    {
+        Assert.Null(await Look(microphone: [Self], camera: [Self]));
+        Assert.Equal("Discord is using the camera", await Look(camera: [Self, Discord]));
+    }
+
+    [Fact]
+    public async Task Programs_that_are_gone_do_not_hold_back_breaks()
+    {
+        Assert.Null(await Look(microphone: [Gone], camera: [Gone]));
+        Assert.Equal("Discord is using the microphone", await Look(microphone: [Gone, Discord]));
+    }
+
+    [Fact]
+    public async Task One_question_without_an_answer_does_not_hide_the_others()
+    {
+        Func<IReadOnlyCollection<int>> broken = () => throw new DllNotFoundException("mfsensorgroup.dll");
+
+        Assert.Equal("Discord is using the camera", await Look(broken, () => [Discord], () => false));
+        Assert.Equal("something fills the screen", await Look(broken, broken, () => true));
+        Assert.Null(await Look(broken, broken, () => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public async Task A_slow_answer_is_waited_for_only_once()
+    {
+        using var answer = new ManualResetEventSlim();
+        int asked = 0;
+        var busy = new BusyDetector(() => { asked++; answer.Wait(); return [Discord]; }, () => [], NameOf, () => false);
+
+        var first = busy.Look();
+        Assert.True(busy.Look().IsCompleted);
+        Assert.Null(busy.Reason);
+        answer.Set();
+        await first;
+
+        Assert.Equal((1, "Discord is using the microphone"), (asked, busy.Reason));
+    }
+
+    [Fact]
+    public Task Asking_the_real_Windows_never_throws() => new BusyDetector().Look();
 }
 
 public class AutoStartTests

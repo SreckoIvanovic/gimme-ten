@@ -24,7 +24,8 @@ These files are in `%APPDATA%\GimmeTen` (or, for a Microsoft Store version, in t
 ## What it looks at to choose a good moment
 
 - How long ago the mouse or keyboard was last used. Not what was typed.
-- Whether an app is using the microphone or the camera, from the list Windows keeps. Not what is said or shown.
+- Whether an app is using the microphone or the camera at the moment. Windows answers that, nothing is opened for it. Not what is
+  said or shown.
 - Whether an app fills the screen, and whether the screen is locked.
 
 ## Your choices

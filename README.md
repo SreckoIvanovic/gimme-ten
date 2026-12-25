@@ -50,8 +50,9 @@ The app lives next to the clock. The ring of the icon empties until the next bre
 | Leave me alone for a while | Right-click the icon, **Pause for 1 hour** or **Pause until tomorrow** |
 | Settings | Double-click the icon, or start the app again |
 
-For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. The app tells you when to step back,
-tilt the screen or turn on a light, and starts counting when your squat fits the picture.
+For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. One metre is enough too, if the screen is
+tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and starts counting
+when your squat fits the picture.
 
 You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of squats (5, 10, 15 or 20). The settings are stored in
 `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
@@ -65,7 +66,8 @@ You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of
   gets bigger or smaller, you have moved, and it starts over from there.
 - **The schedule:** [`BreakScheduler`](src/GimmeTen/Core/BreakScheduler.cs) knows nothing about Windows. Once a second it is told what is going on and
   answers what to do, so hours of work are tested in milliseconds.
-- **Calls** are recognized by the list Windows keeps of who is using the microphone and the camera.
+- **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/Microphone.cs)) or the camera
+  ([sensor activity](src/GimmeTen/Services/CameraWatch.cs)) at the moment. It opens neither of them for that.
 - **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
 - **If it hangs:** a watchdog on its own thread closes the app after ten seconds, and the cover with it. No break takes longer than five minutes.
 

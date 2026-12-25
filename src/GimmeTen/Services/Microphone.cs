@@ -1,0 +1,98 @@
+using System.Runtime.InteropServices;
+
+namespace GimmeTen.Services;
+
+/// <summary>
+/// Which programs are recording from a microphone right now. This asks Windows for its list of audio sessions, the one the
+/// volume mixer shows for sound going out. The microphone itself is never opened.
+/// </summary>
+internal static class Microphone
+{
+    private const int Capture = 1;          // eCapture: microphones, not speakers
+    private const uint ActiveDevices = 1;   // DEVICE_STATE_ACTIVE
+    private const uint InProcess = 1;       // CLSCTX_INPROC_SERVER
+    private const int Recording = 1;        // AudioSessionStateActive
+
+    /// <summary>Process ids. An app that is only open but not recording is not among them.</summary>
+    public static IReadOnlyCollection<int> Users()
+    {
+        var users = new HashSet<int>();
+        using var enumerator = new Com<IMMDeviceEnumerator>(new MMDeviceEnumerator());
+        using var devices = new Com<IMMDeviceCollection>(enumerator.Object.EnumAudioEndpoints(Capture, ActiveDevices));
+        for (uint d = 0; d < devices.Object.GetCount(); d++)
+        {
+            using var device = new Com<IMMDevice>(devices.Object.Item(d));
+            using var manager = new Com<IAudioSessionManager2>(device.Object.Activate(typeof(IAudioSessionManager2).GUID, InProcess, IntPtr.Zero));
+            using var sessions = new Com<IAudioSessionEnumerator>(manager.Object.GetSessionEnumerator());
+            for (int s = 0; s < sessions.Object.GetCount(); s++)
+            {
+                using var session = new Com<IAudioSessionControl2>(sessions.Object.GetSession(s));
+                if (session.Object.GetState() == Recording) users.Add((int)session.Object.GetProcessId());
+            }
+        }
+        return users;
+    }
+
+    /// <summary>Lets go of a Windows object right away: this is asked every few seconds, all day.</summary>
+    private readonly struct Com<T>(object o) : IDisposable where T : class
+    {
+        public T Object { get; } = (T)o;
+        public void Dispose() => Marshal.ReleaseComObject(Object);
+    }
+
+    // ---- mmdeviceapi.h and audiopolicy.h. The order of the methods matters, the ones not used here are only named. ----
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    private class MMDeviceEnumerator;
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceEnumerator
+    {
+        [return: MarshalAs(UnmanagedType.IUnknown)] object EnumAudioEndpoints(int dataFlow, uint stateMask);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        uint GetCount();
+        [return: MarshalAs(UnmanagedType.IUnknown)] object Item(uint index);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDevice
+    {
+        [return: MarshalAs(UnmanagedType.IUnknown)] object Activate(in Guid iid, uint context, IntPtr parameters);
+    }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionManager2
+    {
+        void GetAudioSessionControl();
+        void GetSimpleAudioVolume();
+        [return: MarshalAs(UnmanagedType.IUnknown)] object GetSessionEnumerator();
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionEnumerator
+    {
+        int GetCount();
+        [return: MarshalAs(UnmanagedType.IUnknown)] object GetSession(int index);
+    }
+
+    [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionControl2
+    {
+        int GetState();
+        void GetDisplayName();
+        void SetDisplayName();
+        void GetIconPath();
+        void SetIconPath();
+        void GetGroupingParam();
+        void SetGroupingParam();
+        void RegisterAudioSessionNotification();
+        void UnregisterAudioSessionNotification();
+        void GetSessionIdentifier();
+        void GetSessionInstanceIdentifier();
+        uint GetProcessId();
+    }
+}

@@ -9,7 +9,7 @@ namespace GimmeTen;
 /// <summary>The app as it runs all day: looks at the clock once a second and starts breaks.</summary>
 internal sealed class AppController : IDisposable
 {
-    private const int LooksBetweenBusy = 3; // seconds; reading who uses the microphone is cheap, but not free
+    private const int LooksBetweenBusy = 3; // seconds; asking who uses the microphone is cheap, but not free
     private const int TrySquats = 3;
 
     private readonly AppOptions _options;
@@ -66,7 +66,9 @@ internal sealed class AppController : IDisposable
 
     private void Look()
     {
-        if (_looks++ % LooksBetweenBusy == 0 && _break == null) _reason = _settings.Current.WaitWhileBusy ? _busy.Reason() : null;
+        bool wait = _settings.Current.WaitWhileBusy;
+        if (_looks++ % LooksBetweenBusy == 0 && _break == null && wait) _busy.Look();
+        _reason = wait ? _busy.Reason : null;
         switch (_scheduler.Look(_activity.Look(_reason != null)))
         {
             case SchedulerAction.ShowCard:
