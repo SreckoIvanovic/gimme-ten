@@ -73,6 +73,26 @@ function Test-Themes($Window) {
     "Themes: $($samples.Count)"
 }
 
+# Four weeks of work, up to today.
+function Save-Weeks {
+    $days = [ordered]@{}
+    for ($ago = 27; $ago -ge 0; $ago--) {
+        $day = (Get-Date).Date.AddDays(-$ago)
+        $breaks = if ($day.DayOfWeek -in 'Saturday', 'Sunday') { 0 } else { 3 + $ago * 5 % 6 }
+        if ($breaks -or -not $ago) { $days[$day.ToString('yyyy-MM-dd')] = @{ Breaks = [Math]::Max(4, $breaks); Squats = 10 * [Math]::Max(4, $breaks) } }
+    }
+    $days | ConvertTo-Json | Set-Content (Join-Path $data 'stats.json')
+}
+
+# What the overview says before anybody points at a day.
+function Test-Weeks($Window) {
+    $all = [Windows.Automation.AutomationElement]::FromHandle($Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)
+    $overview = @($all | Where-Object { $_.Current.Name -like 'Squats per day. This week: *' })
+    if ($overview.Count -ne 1) { throw 'The overview of the last weeks is missing.' }
+    if (-not ($all | Where-Object { $_.Current.Name -eq 'Each light is 10 squats' })) { throw 'It does not say what a light means.' }
+    "Overview: $($overview[0].Current.Name)"
+}
+
 # Runs a part with a folder of its own for the app, and shows afterwards what the app wrote into its log.
 function Invoke-Part([string]$Name, [scriptblock]$Part) {
     "--- $Name"
@@ -106,6 +126,7 @@ $expected = if ([Windows.Forms.SystemInformation]::HighContrast) { 'contrast' } 
 if (-not ($log -match "(Scene|Theme): $expected$")) { throw "The theme of the break was not $expected." }
 
 Invoke-Part 'the windows' {
+    Save-Weeks
     $app = Start-App
     try {
         $welcome = Wait-Window $app 'Gimme Ten' # the first start says what the app does
@@ -116,6 +137,7 @@ Invoke-Part 'the windows' {
         $settings = Wait-Window $app 'Gimme Ten settings'
         Save-Screen 'settings'
         'The first start and the settings opened.'
+        Test-Weeks $settings
         Test-Themes $settings
     }
     finally { if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() } }
