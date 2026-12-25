@@ -79,14 +79,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  day:
-    name: From installing to removing, on ${{ matrix.os }}
+  life:
+    name: ${{ matrix.part }}, on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
+    env:
+      THEME: ${{ matrix.os == 'windows-2022' && 'Bridges' || 'Shutter' }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-2022] # the older one is close to Windows 10
+        part: [All day long, From installing to removing, As a package for the Store, When the screen changes, Every theme]
+        include:
+          - { part: All day long, run: ./tools/try-schedule.ps1 -Exe publish/GimmeTen.exe }
+          - { part: From installing to removing, run: ./tools/try-install.ps1 }
+          - { part: As a package for the Store, run: ./tools/try-package.ps1 }
+          - { part: When the screen changes, run: ./tools/try-screens.ps1 -Exe publish/GimmeTen.exe -Theme $env:THEME }
+          - { part: Every theme, run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe }
+        exclude:
+          - { part: Every theme, os: windows-latest } # the jobs above do that
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -96,29 +107,22 @@ jobs:
         run: dotnet publish src/GimmeTen -c Release -r win-x64 -o publish
       - name: Turn on animations, which a server doesn't have but everybody else does
         run: ./tools/turn-on-animations.ps1
-      - name: All day long with a break every minute, also while something fills the screen
-        run: ./tools/try-schedule.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
-      - name: Three recorded squats without a camera, then the windows
-        if: "!cancelled() && matrix.os == 'windows-2022'" # on the newer one there are jobs of their own for that
-        run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
-      - name: Installing it, a newer one while it runs, and removing it
-        if: "!cancelled()" # one problem should not hide another
-        run: ./tools/try-install.ps1 -Pictures pictures
-      - name: Another resolution, another scale and a locked computer, all in the middle of a break
-        if: "!cancelled()"
-        run: ./tools/try-screens.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.os == 'windows-2022' && 'Bridges' || 'Shutter' }} -Pictures pictures
+      - name: Try it
+        shell: powershell # the one that comes with Windows, like for everybody who installs it
+        run: ${{ matrix.run }} -Pictures pictures
       - name: Keep pictures of the screen
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: The screen on ${{ matrix.os }}
+          name: ${{ matrix.part }} on ${{ matrix.os }}
           path: pictures
+          if-no-files-found: ignore
           retention-days: 14
 
   release:
     name: Prepare a release
     if: github.event_name == 'workflow_dispatch'
-    needs: [test, app, day]
+    needs: [test, app, life]
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
