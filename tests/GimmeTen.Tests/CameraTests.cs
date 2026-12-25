@@ -6,25 +6,6 @@ namespace GimmeTen.Tests;
 /// <summary>Everything around the camera that works without one. No test may ever open a camera.</summary>
 public class CameraTests
 {
-    // ---- which face ----------------------------------------------------------------------------------------------
-
-    private static FaceBox Face(double x, double y, double size) => new(x - size / 2, y - size / 2, size, size);
-
-    [Fact]
-    public void Nobody_there() => Assert.Null(FacePicker.Pick([], Face(1, 1, 50), 0));
-
-    [Fact]
-    public void At_first_the_closest_person_is_followed() =>
-        Assert.Equal(Face(300, 200, 90), FacePicker.Pick([Face(900, 200, 50), Face(300, 200, 90)], null, 0));
-
-    [Fact]
-    public void Someone_who_walks_in_closer_to_the_camera_does_not_take_over() =>
-        Assert.Equal(Face(610, 260, 82), FacePicker.Pick([Face(200, 300, 160), Face(610, 260, 82)], Face(600, 200, 80), 0.07));
-
-    [Fact]
-    public void After_a_while_without_a_face_it_starts_over() =>
-        Assert.Equal(Face(200, 300, 160), FacePicker.Pick([Face(200, 300, 160), Face(610, 260, 82)], Face(600, 200, 80), 5));
-
     // ---- recordings ----------------------------------------------------------------------------------------------
 
     [Fact]

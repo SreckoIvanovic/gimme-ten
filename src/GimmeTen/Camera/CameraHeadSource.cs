@@ -34,8 +34,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
     private byte[] _gray = [];
     private int _picture, _detecting;
     private readonly Pace _pace = new(1 / 15.0);
-    private double _lastFaceAt;
-    private FaceBox? _lastFace;
+    private readonly FacePicker _picker = new();
 
     public event Action<HeadSample>? Sampled;
     public event Action<CameraPicture>? PictureReady;
@@ -252,9 +251,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
         {
             using var picture = SoftwareBitmap.CreateCopyFromBuffer(_gray.AsBuffer(), BitmapPixelFormat.Gray8, width, height);
             var faces = await _detector!.DetectFacesAsync(picture);
-            var face = FacePicker.Pick([.. faces.Select(f => new FaceBox(f.FaceBox.X, f.FaceBox.Y, f.FaceBox.Width, f.FaceBox.Height))],
-                _lastFace, seconds - _lastFaceAt);
-            if (face != null) (_lastFace, _lastFaceAt) = (face, seconds);
+            var face = _picker.Pick([.. faces.Select(f => new FaceBox(f.FaceBox.X, f.FaceBox.Y, f.FaceBox.Width, f.FaceBox.Height))], seconds, width);
             if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height));
         }
         catch (Exception ex) { Log.Write("Face detection: " + ex.Message); }
