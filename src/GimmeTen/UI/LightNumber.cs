@@ -60,8 +60,14 @@ internal sealed class LightNumber
         void Draw(int number, double part)
         {
             var stencil = StencilOf(number);
-            double natural = stencil.Aspect * high * grid.Pitch / grid.Gap;
-            light.Shine(stencil, middle, high * (1 - Lower * _depth.Value), Math.Min(natural, wide) * (1 + Wider * _depth.Value), _light * part);
+            double natural = Math.Min(stencil.Aspect * high * grid.Pitch / grid.Gap, wide);
+            if (grid.Weave == Weave.Panes)
+            {
+                // Every pane is lit as a whole. A number that fills whole ones has clear edges.
+                natural = Math.Round(natural);
+                middle = Math.Round(middle - natural / 2) + natural / 2;
+            }
+            light.Shine(stencil, middle, high * (1 - Lower * _depth.Value), natural * (1 + Wider * _depth.Value), _light * part);
         }
     }
 

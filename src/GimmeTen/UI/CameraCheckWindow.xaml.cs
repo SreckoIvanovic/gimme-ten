@@ -44,16 +44,12 @@ internal partial class CameraCheckWindow : Window
     public CameraCheckWindow(Func<IHeadSource> open, string folder, Sounds sounds)
     {
         (_open, _folder, _sounds) = (open, folder, sounds);
+        Look.Update();
         InitializeComponent();
+        TitleBar.Follow(this);
         foreach (string name in new[] { "Face width", "Face height", "Drop", "Room below", "Pictures per second", "Faces looked for per second", "Without a face (last 10 s)", "Picture" }) AddNumber(name);
         _refresh.Tick += (_, _) => ShowNumbers();
         Closed += (_, _) => CameraOff = CloseCameraAsync();
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        NativeMethods.SetDwm(new System.Windows.Interop.WindowInteropHelper(this).Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
     }
 
     private void AddNumber(string name)

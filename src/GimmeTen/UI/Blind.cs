@@ -12,20 +12,22 @@ namespace GimmeTen.UI;
 /// </summary>
 internal class Blind : FrameworkElement
 {
-    private const double Spill = 0.15; // how much of the light falls on the slats around a slot
-    private const int PartsOfABar = 8;
-
-    private readonly Daylight _day = Look.Daylight;
+    private Theme? _own;
+    private Daylight _day;
+    private Dictionary<string, Brush> _brushes = [];
     private Brush? _slats, _spill;
-    private WriteableBitmap? _behind;
-    private byte[] _pixels = [];
+    private WriteableBitmap? _behind, _around;
     private double _scale = 1;
 
     public Blind()
     {
         ClipToBounds = true;
-        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
+        Loaded += (_, _) => { Look.Updated -= Renew; Look.Updated += Renew; }; // Windows may say twice that it is loaded
+        Unloaded += (_, _) => Look.Updated -= Renew;
     }
+
+    /// <summary>The one in use, unless it is told to show another.</summary>
+    public Theme Theme { get => _own ?? Look.Theme; set { _own = value; Renew(); } }
 
     /// <summary>Says which slats a blind of this size has, in pixels.</summary>
     public Func<int, int, BlindGrid>? Plan { get; set; }
@@ -35,7 +37,7 @@ internal class Blind : FrameworkElement
     /// <summary>What shines through the slots. <see cref="Shine"/> shows it.</summary>
     public SlotLight Light { get; private set; } = new(0, 0);
 
-    /// <summary>The size changed, there is a new grid.</summary>
+    /// <summary>The size or the theme changed, there is a new grid.</summary>
     public event Action? Fitted;
 
     /// <summary>Real pixels for one unit of WPF.</summary>
@@ -43,20 +45,30 @@ internal class Blind : FrameworkElement
 
     public void Shine()
     {
-        if (_behind == null) return;
+        if (_behind == null || _around == null) return;
+        Paint(_behind);
+        if (_around != _behind) Paint(_around);
+    }
+
+    /// <param name="picture">May have fewer columns than the light. Then some of them become one.</param>
+    private void Paint(WriteableBitmap picture)
+    {
+        int parts = Light.Columns / picture.PixelWidth;
+        var pixels = new byte[picture.PixelHeight * picture.PixelWidth * 4];
         for (int r = 0, i = 0; r < Light.Rows; r++)
         {
             var colour = Rgb.Mix(_day.High, _day.Low, (r + 0.5) / Light.Rows);
-            for (int c = 0; c < Light.Columns; c++, i += 4)
+            for (int c = 0; c < Light.Columns; c += parts, i += 4)
             {
-                double light = Light[r, c];
-                _pixels[i] = (byte)(colour.B * light);
-                _pixels[i + 1] = (byte)(colour.G * light);
-                _pixels[i + 2] = (byte)(colour.R * light);
-                _pixels[i + 3] = (byte)(255 * light);
+                double light = 0;
+                for (int part = 0; part < parts; part++) light += Light[r, c + part] / parts;
+                pixels[i] = (byte)(colour.B * light);
+                pixels[i + 1] = (byte)(colour.G * light);
+                pixels[i + 2] = (byte)(colour.R * light);
+                pixels[i + 3] = (byte)(255 * light);
             }
         }
-        _behind.WritePixels(new Int32Rect(0, 0, Light.Columns, Light.Rows), _pixels, Light.Columns * 4, 0);
+        picture.WritePixels(new Int32Rect(0, 0, picture.PixelWidth, picture.PixelHeight), pixels, picture.PixelWidth * 4, 0);
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo info)
@@ -71,28 +83,38 @@ internal class Blind : FrameworkElement
         Fit();
     }
 
+    private void Renew()
+    {
+        Grid = null;
+        Fit();
+    }
+
     private void Fit()
     {
         _scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         int width = (int)Math.Round(ActualWidth * _scale), height = (int)Math.Round(ActualHeight * _scale);
         if (Plan == null || width < 1 || height < 1) return;
-        var grid = Plan(width, height) with { Bars = Look.Contrast != null };
+        var grid = Plan(width, height) with { Weave = Look.Contrast == null ? Theme.Weave : Weave.Bars };
         if (grid == Grid) return;
 
         Grid = grid;
-        var slat = Look.Colour("Slat");
-        var tile = BitmapSource.Create(grid.Gap, grid.Pitch, 96, 96, PixelFormats.Pbgra32, null, grid.Paint(new Rgb(slat.R, slat.G, slat.B)), grid.Gap * 4);
-        _slats = new ImageBrush(tile)
+        (_day, _brushes) = (Look.Daylight(Theme), Look.Brushes(Theme));
+        var piece = WeavePiece.Of(grid, Look.Of(((SolidColorBrush)_brushes["Slat"]).Color));
+        int wide = piece.Columns * grid.Gap, high = piece.Rows * grid.Pitch;
+        _slats = new ImageBrush(BitmapSource.Create(wide, high, 96, 96, PixelFormats.Pbgra32, null, piece.Pixels, wide * 4))
         {
             TileMode = TileMode.Tile,
             ViewportUnits = BrushMappingMode.Absolute,
-            Viewport = new Rect(Units(grid.Left), Units(grid.Top), Units(grid.Gap), Units(grid.Pitch)),
+            Viewport = new Rect(Units(grid.Left), Units(grid.Top), Units(wide), Units(high)),
         };
         _slats.Freeze();
-        Light = new SlotLight(grid.Rows, grid.Columns, grid.Bars ? PartsOfABar : 1);
-        _pixels = new byte[Light.Rows * Light.Columns * 4];
+        // Large slots are lit in parts, for sharper edges. What falls on the slats around them stays soft.
+        Light = new SlotLight(grid.Rows, grid.Columns, grid.Weave switch { Weave.Bars => 8, Weave.Lines or Weave.Reeds => 4, Weave.Lattice => 2, _ => 1 });
         _behind = new WriteableBitmap(Light.Columns, Light.Rows, 96, 96, PixelFormats.Pbgra32, null);
-        _spill = new ImageBrush(_behind) { Opacity = Spill };
+        _around = Light.Columns == grid.Columns ? _behind : new WriteableBitmap(grid.Columns, grid.Rows, 96, 96, PixelFormats.Pbgra32, null);
+        _spill = new ImageBrush(_around) { Opacity = Theme.Spill };
+        // Paper is as bright in one corner as in the other. Through all other holes light may fade.
+        RenderOptions.SetBitmapScalingMode(this, grid.Weave == Weave.Panes ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
         InvalidateVisual();
         Fitted?.Invoke();
         Shine();
@@ -104,18 +126,18 @@ internal class Blind : FrameworkElement
         var slats = new Rect(0, 0, Units(g.Width), Units(g.Floor));
         var slots = new Rect(Units(g.Left), Units(g.Top), Units(g.Columns * g.Gap), Units(g.Rows * g.Pitch));
 
-        d.DrawRectangle(Look.Named("Room"), null, slats);
+        d.DrawRectangle(_brushes["Room"], null, slats);
         d.PushClip(new RectangleGeometry(slats));
         d.DrawImage(_behind, slots);
         d.DrawRectangle(_slats, null, slats);
-        if (!g.Bars) d.DrawRectangle(_spill, null, slots);
+        if (g.Weave != Weave.Bars) d.DrawRectangle(_spill, null, slots);
         d.Pop();
 
         if (g.Floor >= g.Height) return;
         double pixel = Units(Math.Max(1, g.Pitch / 34));
-        d.DrawRectangle(Look.Named("RailShade"), null, new Rect(0, slats.Bottom, slats.Width, Units(g.Height - g.Floor)));
-        d.DrawRectangle(Look.Named("Edge"), null, new Rect(0, slats.Bottom, slats.Width, pixel));
-        d.DrawRectangle(Look.Named("Seam"), null, new Rect(0, slats.Bottom - 3 * pixel, slats.Width, 3 * pixel));
+        d.DrawRectangle(_brushes["RailShade"], null, new Rect(0, slats.Bottom, slats.Width, Units(g.Height - g.Floor)));
+        d.DrawRectangle(_brushes["Edge"], null, new Rect(0, slats.Bottom, slats.Width, pixel));
+        d.DrawRectangle(_brushes["Seam"], null, new Rect(0, slats.Bottom - 3 * pixel, slats.Width, 3 * pixel));
     }
 
     private double Units(double pixels) => pixels / _scale;

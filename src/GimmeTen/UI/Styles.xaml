@@ -4,32 +4,9 @@
 
     <!--
         Everything is made of the same blind: slats, a rail at the bottom with the buttons on it, and slots that let light
-        through. Only light is bright, and it always means something: a squat, a second, a switch that is on.
+        through. Only light is bright, and it always means something: a squat, a second, a switch that is on. The colours
+        belong to the themes, see Themes.cs. Look.cs puts those of the chosen one here.
     -->
-    <SolidColorBrush x:Key="Room" Color="#0A1013"/>
-    <SolidColorBrush x:Key="Slat" Color="#1C292E"/>
-    <SolidColorBrush x:Key="Rail" Color="#2A3B41"/>
-    <SolidColorBrush x:Key="Chalk" Color="#EEF3F1"/>
-    <SolidColorBrush x:Key="Haze" Color="#A5B7BB"/>
-    <SolidColorBrush x:Key="Outline" Color="#8CA1A7"/>
-    <!-- Daylight. Look.cs replaces it with the light of this hour. -->
-    <SolidColorBrush x:Key="Light" Color="#FFE3AE"/>
-    <SolidColorBrush x:Key="OnLight" Color="#14191B"/>
-    <SolidColorBrush x:Key="Picked" Color="#3A4F57"/>
-    <SolidColorBrush x:Key="OnPicked" Color="#EEF3F1"/>
-
-    <LinearGradientBrush x:Key="SlatShade" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Offset="0" Color="#213137"/>
-        <GradientStop Offset="1" Color="#1A262B"/>
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="RailShade" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Offset="0" Color="#37494F"/>
-        <GradientStop Offset="1" Color="#2A3B41"/>
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="Edge" Color="#22FFFFFF"/>
-    <SolidColorBrush x:Key="Seam" Color="#90000000"/>
-    <!-- Around the card. Only contrast themes need it. -->
-    <SolidColorBrush x:Key="Frame" Color="Transparent"/>
 
     <!-- Comes with Windows, and was drawn for signs that are read from far away. -->
     <FontFamily x:Key="Display">Bahnschrift, Segoe UI</FontFamily>
@@ -118,7 +95,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                         <ui:Slot Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}"/>
-                        <ui:Slot x:Name="hover" Fill="White" Opacity="0"/>
+                        <ui:Slot x:Name="hover" Fill="{DynamicResource Chalk}" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"
                                           RecognizesAccessKey="True"/>
                     </Grid>
@@ -155,7 +132,7 @@
                 <ControlTemplate TargetType="CheckBox">
                     <Border Background="{DynamicResource SlatShade}" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0">
                         <Grid>
-                            <Border x:Name="hover" Background="White" Opacity="0"/>
+                            <Border x:Name="hover" Background="{DynamicResource Chalk}" Opacity="0"/>
                             <Grid Margin="{TemplateBinding Padding}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>

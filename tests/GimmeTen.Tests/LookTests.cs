@@ -12,7 +12,7 @@ public class LookTests : TempFolder
     private static Stage After(int count, int squats = 10) => new Stage(squats).Watch(new Person { Face = 90 }.Moves(2.5 + count * 3, Squats(start: 2, count: count)));
 
     /// <summary>Every state a break can be in.</summary>
-    private static readonly Dictionary<string, Func<Stage>> States = new()
+    internal static readonly Dictionary<string, Func<Stage>> States = new()
     {
         ["starting"] = () => new Stage().Wait(0.5),
         ["stand-up"] = () => new Stage().Nobody(3),
@@ -58,7 +58,7 @@ public class LookTests : TempFolder
     };
 
     /// <param name="frames">Enough for everything that moves to come to rest.</param>
-    private static BreakView Show(Stage stage, bool showCamera, int width, int height, double scale, double skipping = 0, int frames = 90)
+    internal static BreakView Show(Stage stage, bool showCamera, int width, int height, double scale, double skipping = 0, int frames = 90)
     {
         var view = new BreakView(stage.Session, 2, showCamera);
         Ui.Fit(view, width, height, scale);
@@ -76,7 +76,7 @@ public class LookTests : TempFolder
         return view;
     }
 
-    private static void Fits(BreakView view, string what)
+    internal static void Fits(BreakView view, string what)
     {
         double wide = view.ActualWidth;
         Assert.All(new System.Windows.FrameworkElement[] { view.Skip, view.LastWords }, words => Assert.InRange(System.Windows.Controls.Canvas.GetLeft(words) + words.DesiredSize.Width, 0, wide));
@@ -157,7 +157,7 @@ public class LookTests : TempFolder
             Check(Ui.Draw(Show(States[state](), false, 1920, 1080, 1.25, state == "stand-up" ? 0.5 : 0), $"contrast-{name}-{state}", 1.25), state);
             if (Ui.Folder != null) Ui.Draw(Show(States[state](), true, 1920, 1080, 1.25), $"contrast-{name}-{state}-camera", 1.25);
         }
-        foreach (var (window, inside) in Windows()) Check(Ui.Draw(inside, $"contrast-{name}-{window}", 1), window);
+        foreach (var (window, inside) in Windows(Folder)) Check(Ui.Draw(inside, $"contrast-{name}-{window}", 1), window);
     });
 
     [Fact]
@@ -174,23 +174,25 @@ public class LookTests : TempFolder
     /// <summary>The slats repeat one small picture. On every scale it has to fall exactly on the pixels, or they get blurred.</summary>
     [Theory]
     [MemberData(nameof(Screens))]
-    public Task All_slats_are_equally_sharp(int width, int height, double scale) => Ui.Run(() =>
+    public Task All_slats_are_equally_sharp(int width, int height, double scale) => Ui.Run(() => IsSharp(width, height, scale));
+
+    internal static void IsSharp(int width, int height, double scale)
     {
         var blind = new Blind { Plan = (w, h) => BlindLayout.For(w, h).Grid };
         Ui.Fit(blind, width, height, scale);
-        var pixels = Ui.Draw(blind, $"slats-{width}x{height}", scale);
+        var pixels = Ui.Draw(blind, $"slats-{Look.Theme.Name}-{width}x{height}", scale);
         var grid = blind.Grid!;
         var room = Look.Colour("Room");
-        var one = grid.Paint(new Rgb(0x1C, 0x29, 0x2E));
+        var piece = WeavePiece.Of(grid, Look.Theme.Slat);
 
         for (int y = 0; y < grid.Floor - 3 * Math.Max(1, grid.Pitch / 34); y++)
             for (int x = 0; x < width; x += 1 + x % 3)
             {
-                int i = ((y - grid.Top) % grid.Pitch * grid.Gap + (x - grid.Left) % grid.Gap) * 4, at = (y * width + x) * 4;
-                double expected = one[i + 1] + room.G * (255 - one[i + 3]) / 255.0;
+                int wide = piece.Columns * grid.Gap, i = ((y - grid.Top) % (piece.Rows * grid.Pitch) * wide + (x - grid.Left) % wide) * 4, at = (y * width + x) * 4;
+                double expected = piece.Pixels[i + 1] + room.G * (255 - piece.Pixels[i + 3]) / 255.0;
                 if (Math.Abs(pixels[at + 1] - expected) > 2) Assert.Fail($"{x}, {y}: {pixels[at + 1]} instead of {expected:0}");
             }
-    });
+    }
 
     /// <summary>Like a real one: it comes down with open slots, closes when it stands on the ground, and opens again before it goes up.</summary>
     [Fact]
@@ -260,22 +262,22 @@ public class LookTests : TempFolder
     });
 
     /// <summary>Everything there is besides the cover, in the size it gives itself.</summary>
-    private IEnumerable<(string Name, System.Windows.FrameworkElement Inside)> Windows(double scale = 1)
+    internal static IEnumerable<(string Name, System.Windows.FrameworkElement Inside)> Windows(string folder, double scale = 1)
     {
-        var settings = new SettingsStore(Path.Combine(Folder, "settings.json"), _ => { });
-        var stats = new StatsStore(Path.Combine(Folder, "stats.json"), _ => { });
+        var settings = new SettingsStore(Path.Combine(folder, "settings.json"), _ => { });
+        var stats = new StatsStore(Path.Combine(folder, "stats.json"), _ => { });
         for (int i = 0; i < 11; i++) stats.Record(BreakOutcome.Completed, 10, DateTime.Now.AddDays(-i / 3));
         foreach (var (name, window) in new (string, System.Windows.Window)[]
         {
             ("card", new WarningCard(10, canPostpone: true)), ("card-last", new WarningCard(10, canPostpone: false)),
             ("settings", new SettingsWindow(settings, stats)), ("welcome", new WelcomeWindow(settings.Current)),
-            ("camera-check", new CameraCheckWindow(() => throw new InvalidOperationException("Tests never open a camera"), Folder, new Services.Sounds(() => false))),
+            ("camera-check", new CameraCheckWindow(() => throw new InvalidOperationException("Tests never open a camera"), folder, new Services.Sounds(() => false))),
         })
         {
             if (window is WarningCard card) { card.Slide.Y = 0; card.Update(TimeSpan.FromSeconds(21)); }
             var inside = Ui.Inside(window);
-            inside.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var size = window is WarningCard ? new System.Windows.Size(window.Width, window.Height) : inside.DesiredSize;
+            var size = Ui.Measure(inside, new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity), scale);
+            if (window is WarningCard) size = new System.Windows.Size(window.Width, window.Height);
             Ui.Fit(inside, (int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale), scale);
             yield return (name, inside);
         }
@@ -286,7 +288,7 @@ public class LookTests : TempFolder
     [InlineData(1.5)]
     public Task The_windows(double scale) => Ui.Run(() =>
     {
-        foreach (var (name, inside) in Windows(scale))
+        foreach (var (name, inside) in Windows(Folder, scale))
         {
             Ui.Draw(inside, $"{name}-{scale * 100}", scale);
             // The smallest common screen, 1366 x 768 at 100% or 1920 x 1080 at 150%, without the taskbar and the title bar.
@@ -301,10 +303,10 @@ public class LookTests : TempFolder
     public async Task The_windows_with_larger_letters(double text)
     {
         var usual = new Dictionary<string, double>();
-        await Ui.Run(() => { foreach (var (name, inside) in Windows()) usual[name] = inside.ActualWidth; });
+        await Ui.Run(() => { foreach (var (name, inside) in Windows(Folder)) usual[name] = inside.ActualWidth; });
         await Ui.RunWith(null, text, () =>
         {
-            foreach (var (name, inside) in Windows())
+            foreach (var (name, inside) in Windows(Folder))
             {
                 Ui.Draw(inside, $"text-{text * 100}-{name}", 1);
                 if (name == "camera-check") continue; // only for developers
@@ -313,20 +315,6 @@ public class LookTests : TempFolder
             }
         });
     }
-
-    /// <summary>4.5 to 1 is what the web guidelines ask for letters, 3 to 1 for everything else that has to be seen.</summary>
-    [Theory]
-    [InlineData("Chalk", 7)]
-    [InlineData("Haze", 4.5)]
-    [InlineData("Outline", 3)]
-    public Task Colours_can_be_told_from_what_is_behind_them(string key, double atLeast) => Ui.Run(() =>
-    {
-        static Rgb Of(System.Windows.Media.Color c) => new(c.R, c.G, c.B);
-        var behind = new[] { "SlatShade", "RailShade" }.SelectMany(k => ((System.Windows.Media.LinearGradientBrush)Look.Named(k)).GradientStops.Select(s => Of(s.Color)))
-            .Concat(new[] { "Room", "Slat", "Rail" }.Select(k => Of(Look.Colour(k))));
-
-        Assert.All(behind, b => Assert.True(DaylightTests.Contrast(Of(Look.Colour(key)), b) >= atLeast, $"{key} on {b}: {DaylightTests.Contrast(Of(Look.Colour(key)), b):0.0}"));
-    });
 
     /// <summary>What somebody is typing when the cover comes down must not press a button. Later the keyboard may, for those who have no mouse.</summary>
     [Fact]

@@ -20,7 +20,8 @@ internal static class NativeMethods
     public static void AddExStyle(IntPtr hWnd, long style) =>
         SetWindowLongPtr(hWnd, GWL_EXSTYLE, new IntPtr(GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64() | style));
 
-    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3, DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
+    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3, DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1,
+        DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36, DWMWA_COLOR_DEFAULT = -1;
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
     public static void SetDwm(IntPtr hWnd, int attribute, int value) => DwmSetWindowAttribute(hWnd, attribute, ref value, sizeof(int));
 

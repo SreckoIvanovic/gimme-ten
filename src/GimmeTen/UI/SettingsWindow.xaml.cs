@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using GimmeTen.Camera;
 using GimmeTen.Services;
 
@@ -22,6 +21,7 @@ internal partial class SettingsWindow : Window
         (_settings, _stats) = (settings, stats);
         Look.Update();
         InitializeComponent();
+        TitleBar.Follow(this);
         Look.Grow(this, Rows);
         VersionText.Text = $"Gimme Ten {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} - If something hurts, skip the break.";
         AddChoices(IntervalChoices, IntervalLabel, Settings.IntervalChoices, (s, v) => s.IntervalMinutes = v);
@@ -41,12 +41,6 @@ internal partial class SettingsWindow : Window
 
     /// <summary>"Try 3 squats".</summary>
     public event Action? TryWanted;
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        NativeMethods.SetDwm(new WindowInteropHelper(this).Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
-    }
 
     private void AddChoices(Panel row, TextBlock label, int[] values, Action<Settings, int> set)
     {

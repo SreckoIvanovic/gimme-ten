@@ -2,17 +2,11 @@ namespace GimmeTen.Tests;
 
 public class DaylightTests
 {
-    private static IEnumerable<Daylight> AllDay => Enumerable.Range(0, 24 * 60).Select(m => Daylight.At(TimeOnly.MinValue.AddMinutes(m)));
-
-    internal static double Luminance(Rgb c)
-    {
-        double Linear(byte v) => v / 255.0 is var x && x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
-        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-    }
+    private static IEnumerable<Daylight> AllDay => Enumerable.Range(0, 24 * 60).Select(m => Themes.Shutter.Sky.At(TimeOnly.MinValue.AddMinutes(m)));
 
     internal static double Contrast(Rgb a, Rgb b)
     {
-        double x = Luminance(a), y = Luminance(b);
+        double x = a.Luminance, y = b.Luminance;
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
@@ -42,7 +36,7 @@ public class DaylightTests
     [Fact]
     public void Is_blue_at_night_white_at_noon_and_orange_in_the_evening()
     {
-        Rgb night = Daylight.At(new(2, 0)).Middle, noon = Daylight.At(new(13, 0)).Middle, evening = Daylight.At(new(19, 30)).Middle;
+        Rgb night = Themes.Shutter.Sky.At(new(2, 0)).Middle, noon = Themes.Shutter.Sky.At(new(13, 0)).Middle, evening = Themes.Shutter.Sky.At(new(19, 30)).Middle;
 
         Assert.True(night.B > night.R + 20);
         Assert.InRange(noon.R - noon.B, 0, 45);
@@ -59,7 +53,7 @@ public class BlindGridTests
     [InlineData(12, 14)]
     public void A_slat_lets_light_through_its_slot_and_nowhere_else(int pitch, int gap)
     {
-        var pixels = new BlindGrid(1920, 1080, pitch, gap, 986).Paint(new Rgb(0x1C, 0x29, 0x2E));
+        var pixels = WeavePiece.Of(new BlindGrid(1920, 1080, pitch, gap, 986), 0x1C292E).Pixels;
         string Row(int y) => string.Concat(Enumerable.Range(0, gap).Select(x => pixels[(y * gap + x) * 4 + 3] switch { 0 => ' ', 255 => '#', _ => '+' }));
 
         string slot = Row((int)(pitch * 0.825));
@@ -75,7 +69,7 @@ public class BlindGridTests
     [InlineData(12, 14)]
     public void With_bars_the_light_is_thick_and_the_slats_have_no_shade(int pitch, int gap)
     {
-        var pixels = (new BlindGrid(1920, 1080, pitch, gap, 986) { Bars = true }).Paint(new Rgb(0xFF, 0xFA, 0xEF));
+        var pixels = WeavePiece.Of(new BlindGrid(1920, 1080, pitch, gap, 986) { Weave = Weave.Bars }, 0xFFFAEF).Pixels;
         var rows = pixels.Chunk(4).Chunk(gap).ToList();
 
         Assert.All(rows, row => Assert.All(row, pixel => Assert.Equal(row[0], pixel)));

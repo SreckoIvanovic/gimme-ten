@@ -53,6 +53,27 @@ public class TrayMenuTests
         Assert.Equal([expected], happened);
     });
 
+    [Theory]
+    [MemberData(nameof(ThemeTests.Names), MemberType = typeof(ThemeTests))]
+    public Task Has_the_colours_of_the_theme(string name) => Ui.RunIn(Themes.Named(name), () =>
+    {
+        using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
+        using var picture = Draw(tray.Menu, $"menu-{name}");
+
+        System.Drawing.Color Of(Rgb c) => System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+        Assert.Equal(Of(Look.Theme.Slat), picture.GetPixel(picture.Width / 2, 3));
+        Assert.All(Items(tray), i => Assert.Equal(Of(Look.Theme.Chalk), i.ForeColor));
+    });
+
+    private static System.Drawing.Bitmap Draw(Forms.ContextMenuStrip menu, string name)
+    {
+        menu.Size = menu.GetPreferredSize(System.Drawing.Size.Empty);
+        var picture = new System.Drawing.Bitmap(menu.Width, menu.Height);
+        menu.DrawToBitmap(picture, new System.Drawing.Rectangle(System.Drawing.Point.Empty, menu.Size));
+        Ui.Save(picture, name);
+        return picture;
+    }
+
     /// <summary>Then it looks like every other menu, and Windows Forms sees to the colours.</summary>
     [Fact]
     public Task In_a_contrast_theme_Windows_draws_it() => Ui.RunWith(new(default, default, default, default), 1, () =>
@@ -69,14 +90,9 @@ public class TrayMenuTests
     public Task Every_text_fits(double textScale) => Ui.RunWith(null, textScale, () =>
     {
         using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
-        var menu = tray.Menu;
-        menu.Size = menu.GetPreferredSize(System.Drawing.Size.Empty);
-        using var picture = new System.Drawing.Bitmap(menu.Width, menu.Height);
+        Draw(tray.Menu, $"menu-{textScale * 100}").Dispose();
 
-        menu.DrawToBitmap(picture, new System.Drawing.Rectangle(System.Drawing.Point.Empty, menu.Size));
-        Ui.Save(picture, $"menu-{textScale * 100}");
-
-        Assert.InRange(menu.Font.Size, 9.7 * textScale, 9.8 * textScale);
+        Assert.InRange(tray.Menu.Font.Size, 9.7 * textScale, 9.8 * textScale);
         Assert.All(Items(tray), i => Assert.InRange(Forms.TextRenderer.MeasureText(i.Text, i.Font).Width, 1, i.ContentRectangle.Width));
     });
 }

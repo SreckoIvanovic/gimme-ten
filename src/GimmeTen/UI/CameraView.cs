@@ -71,7 +71,7 @@ internal sealed class CameraView : FrameworkElement
             d.Pop();
         }
 
-        var (light, chalk, room) = (Look.Named("Light"), Look.Named("Chalk"), Look.Named("Room"));
+        var (usual, lit, room) = (Look.Named("Mark"), Look.Named("LitMark"), Look.Named("Room"));
         bool contrast = Look.Contrast != null; // then there is something of the background around every line, whatever the picture shows
         if (_line is { } y)
         {
@@ -81,7 +81,7 @@ internal sealed class CameraView : FrameworkElement
             if (contrast) d.DrawRectangle(room, null, new Rect(0, top + (y * scale) - 10 * unit, area.Width, 20 * unit));
             d.PushOpacity(low || contrast ? 1 : 0.6);
             for (double x = (gap - wide) / 2 * unit; x < area.Width; x += gap * unit)
-                Slot.Draw(d, new Rect(x, top + y * scale - high / 2 * unit, wide * unit, high * unit), low ? light : chalk);
+                Slot.Draw(d, new Rect(x, top + y * scale - high / 2 * unit, wide * unit, high * unit), low ? lit : usual);
             d.Pop();
         }
         if (_sample.Face is { } f)
@@ -90,7 +90,7 @@ internal sealed class CameraView : FrameworkElement
             var middle = new Point(area.Width - (left + f.CenterX * scale), top + f.CenterY * scale);
             var box = new Rect(middle.X - size / 2, middle.Y - size / 2, size, size);
             if (contrast) d.DrawRoundedRectangle(null, new Pen(room, 11 * unit), box, 6 * unit, 6 * unit);
-            d.DrawRoundedRectangle(null, new Pen(Ready ? light : chalk, (contrast ? 5 : 3) * unit), box, 6 * unit, 6 * unit);
+            d.DrawRoundedRectangle(null, new Pen(Ready ? lit : usual, (contrast ? 5 : 3) * unit), box, 6 * unit, 6 * unit);
         }
     }
 }

@@ -14,7 +14,7 @@
     </Window.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
-            <ui:Blind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
+            <ui:SquattingBlind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
             <StackPanel x:Name="Words" Width="546">
                 <Border Style="{StaticResource Row}" Padding="24,20">
                     <StackPanel>

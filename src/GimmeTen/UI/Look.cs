@@ -4,22 +4,20 @@ using System.Windows.Media;
 namespace GimmeTen.UI;
 
 /// <summary>
-/// The colours and sizes that are not always the same. Everything that is lit has the light of this time of day, and people
-/// can choose a contrast theme or larger letters in Windows. All other colours are in Theme.xaml.
+/// Everything that is not always the same: the theme that somebody has chosen, the light of this time of day, and the
+/// contrast theme and the larger letters that can be chosen in Windows.
 /// </summary>
 internal static class Look
 {
-    // What the colours in Theme.xaml become while a contrast theme is on.
-    private static readonly string[]
-        Backs = ["Room", "Slat", "SlatShade", "Rail", "RailShade"], Lines = ["Chalk", "Haze", "Outline", "Edge", "Seam", "Frame"],
-        Lit = ["Light", "Picked"], OnLit = ["OnLight", "OnPicked"];
-    private static Dictionary<string, object>? _usual; // and what they are in it
-
     // Tests answer these themselves, so that their pictures always look the same.
+    public static Func<Theme> AskTheme { get; set; } = () => Themes.Shutter;
     public static Func<DateTime> AskTime { get; set; } = () => DateTime.Now;
     public static Func<ContrastTheme?> AskContrast { get; set; } = ContrastTheme.FromWindows;
     public static Func<double> AskTextScale { get; set; } = () => new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
     public static Func<Size> AskScreen { get; set; } = () => SystemParameters.WorkArea.Size;
+
+    /// <summary>The theme in use. A contrast theme takes its place.</summary>
+    public static Theme Theme { get; private set; } = Themes.Shutter;
 
     /// <summary>The contrast theme that is on, or null.</summary>
     public static ContrastTheme? Contrast { get; private set; }
@@ -27,34 +25,58 @@ internal static class Look
     /// <summary>How much larger the letters should be: Settings > Accessibility > Text size. 1 to 2.25.</summary>
     public static double TextScale { get; private set; } = 1;
 
-    /// <summary>What shines through a blind.</summary>
-    public static Daylight Daylight
-    {
-        get
-        {
-            if (Contrast is not { } theme) return Daylight.At(TimeOnly.FromDateTime(AskTime()));
-            var text = new Rgb(theme.Text.R, theme.Text.G, theme.Text.B);
-            return new(text, text);
-        }
-    }
+    /// <summary>The colours in Styles.xaml have changed. What is drawn in code has to be drawn again.</summary>
+    public static event Action? Updated;
 
     /// <summary>Finds out how everything should look now. Every window does that before it opens.</summary>
     public static void Update()
     {
-        (Contrast, TextScale) = (AskContrast(), Math.Clamp(AskTextScale(), 1, 2.25));
+        (Theme, Contrast, TextScale) = (AskTheme(), AskContrast(), Math.Clamp(AskTextScale(), 1, 2.25));
         var resources = Application.Current.Resources;
-        _usual ??= ((string[])[.. Backs, .. Lines, .. Lit, .. OnLit]).ToDictionary(key => key, key => resources[key]);
-        if (Contrast is { } theme)
+        foreach (var (key, brush) in Brushes(Theme)) resources[key] = brush;
+        Updated?.Invoke();
+    }
+
+    /// <summary>What shines through a blind.</summary>
+    public static Daylight Daylight(Theme theme) =>
+        Contrast is { } c ? new(Of(c.Text), Of(c.Text)) : theme.Sky.At(TimeOnly.FromDateTime(AskTime()));
+
+    /// <summary>All colours of a theme, under the names that Styles.xaml has for them.</summary>
+    public static Dictionary<string, Brush> Brushes(Theme theme)
+    {
+        if (Contrast is { } c)
         {
-            foreach (string key in Backs) resources[key] = Brush(theme.Back);
-            foreach (string key in Lines) resources[key] = Brush(theme.Text);
-            foreach (string key in Lit) resources[key] = Brush(theme.Picked);
-            foreach (string key in OnLit) resources[key] = Brush(theme.OnPicked);
-            return;
+            var (back, text, picked, onPicked) = (Solid(c.Back), Solid(c.Text), Solid(c.Picked), Solid(c.OnPicked));
+            return new()
+            {
+                ["Room"] = back, ["Empty"] = back, ["Slat"] = back, ["SlatShade"] = back, ["Rail"] = back, ["RailShade"] = back,
+                ["Chalk"] = text, ["Haze"] = text, ["Outline"] = text, ["Edge"] = text, ["Seam"] = text, ["Frame"] = text, ["Mark"] = text,
+                ["Light"] = picked, ["Picked"] = picked, ["LitMark"] = picked, ["OnLight"] = onPicked, ["OnPicked"] = onPicked,
+            };
         }
-        foreach (var (key, brush) in _usual) resources[key] = brush;
-        var light = Daylight.Middle;
-        resources["Light"] = Brush(Color.FromRgb(light.R, light.G, light.B));
+        var light = Daylight(theme).Middle;
+        var marks = theme.Marks ?? (theme.Chalk, light);
+        return new()
+        {
+            ["Room"] = Solid(Of(theme.Room)),
+            ["Empty"] = Solid(Of(theme.Empty)),
+            ["Slat"] = Solid(Of(theme.Slat)),
+            ["SlatShade"] = Shade(theme.SlatShade.High, theme.SlatShade.Low),
+            ["Rail"] = Solid(Of(theme.Rail)),
+            ["RailShade"] = Shade(theme.RailHigh, theme.Rail),
+            ["Chalk"] = Solid(Of(theme.Chalk)),
+            ["Haze"] = Solid(Of(theme.Haze)),
+            ["Outline"] = Solid(Of(theme.Outline)),
+            ["Edge"] = Solid(Color.FromArgb((byte)(theme.IsBright ? 0xB0 : 0x22), 0xFF, 0xFF, 0xFF)),   // where light falls on a slat
+            ["Seam"] = Solid(Color.FromArgb((byte)(theme.IsBright ? 0x30 : 0x90), 0, 0, 0)),            // the shadow of the rail
+            ["Frame"] = System.Windows.Media.Brushes.Transparent,                                       // around the card, only contrast themes need it
+            ["Mark"] = Solid(Of(marks.Usual)),
+            ["LitMark"] = Solid(Of(marks.Lit)),
+            ["Light"] = Solid(Of(light)),
+            ["OnLight"] = Solid(Of(theme.OnLight)),
+            ["Picked"] = Solid(Of(theme.Picked)),
+            ["OnPicked"] = Solid(Of(theme.Chalk)),
+        };
     }
 
     /// <summary>
@@ -76,9 +98,19 @@ internal static class Look
 
     public static Color Colour(string key) => ((SolidColorBrush)Named(key)).Color;
 
-    private static SolidColorBrush Brush(Color colour)
+    public static Color Of(Rgb c) => Color.FromRgb(c.R, c.G, c.B);
+    public static Rgb Of(Color c) => new(c.R, c.G, c.B);
+
+    private static SolidColorBrush Solid(Color colour)
     {
         var brush = new SolidColorBrush(colour);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static LinearGradientBrush Shade(Rgb high, Rgb low)
+    {
+        var brush = new LinearGradientBrush(Of(high), Of(low), 90);
         brush.Freeze();
         return brush;
     }

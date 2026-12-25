@@ -63,9 +63,9 @@ internal sealed class TrayIcon : IDisposable
     private static void Dress(ContextMenuStrip menu)
     {
         Look.Update();
-        if (Look.Contrast == null) menu.Renderer = new DarkRenderer();
+        if (Look.Contrast == null) menu.Renderer = new ThemeRenderer();
         else menu.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-        foreach (ToolStripItem item in menu.Items) item.ForeColor = Look.Contrast == null ? DarkRenderer.Text : Color.Empty;
+        foreach (ToolStripItem item in menu.Items) item.ForeColor = Look.Contrast == null ? ThemeRenderer.Text : Color.Empty;
         float size = (float)(9.75 * Look.TextScale);
         if (menu.Font.Size != size) menu.Font = new Font("Segoe UI", size);
     }
@@ -151,7 +151,7 @@ internal sealed class TrayIcon : IDisposable
     }
 
     /// <summary>The menu in the colours of the app.</summary>
-    private sealed class DarkRenderer() : ToolStripProfessionalRenderer(new DarkColors())
+    private sealed class ThemeRenderer() : ToolStripProfessionalRenderer(new ThemeColors())
     {
         public static Color Text => Colour("Chalk");
         private static Color Dim => Colour("Haze");
@@ -170,7 +170,7 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
-    private sealed class DarkColors : ProfessionalColorTable
+    private sealed class ThemeColors : ProfessionalColorTable
     {
         private static Color Back => Colour("Slat");
         private static Color Line => Colour("Rail");

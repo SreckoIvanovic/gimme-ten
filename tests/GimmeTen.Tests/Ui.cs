@@ -22,7 +22,7 @@ internal static class Ui
         {
             // Not the App itself: that one would start working, with an icon next to the clock and everything.
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.Resources = new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Theme.xaml", UriKind.Relative) }; // as in App.xaml
+            app.Resources = new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Styles.xaml", UriKind.Relative) }; // as in App.xaml
             Look.AskTime = () => new DateTime(2026, 12, 25, 9, 30, 0);
             Look.AskScreen = () => new Size(1536, 816); // a laptop, without its taskbar
             (Look.AskContrast, Look.AskTextScale) = (() => null, () => 1);
@@ -49,13 +49,24 @@ internal static class Ui
         }
     });
 
+    /// <summary>As if somebody had chosen this in the settings of the app.</summary>
+    public static Task RunIn(Theme theme, Action action) => Run(() =>
+    {
+        Look.AskTheme = () => theme;
+        Look.Update();
+        try { action(); }
+        finally
+        {
+            Look.AskTheme = () => Themes.Shutter;
+            Look.Update();
+        }
+    });
+
     /// <summary>Gives it the size it has on a screen like this.</summary>
     public static void Fit(FrameworkElement element, int width, int height, double scale)
     {
         var size = new Size(width / scale, height / scale);
-        element.Measure(size); // now it has its parts. Without a window, WPF doesn't tell the scale to those that are added later
-        VisualTreeHelper.SetRootDpi(element, new DpiScale(scale, scale));
-        element.Measure(size);
+        Measure(element, size, scale);
         element.Arrange(new Rect(size));
         element.UpdateLayout();
         Check(element);
@@ -64,6 +75,22 @@ internal static class Ui
         {
             if (part is Blind { Grid: not null } blind) Assert.Equal(scale, blind.PixelsPerUnit);
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++) Check(VisualTreeHelper.GetChild(part, i));
+        }
+    }
+
+    /// <summary>Finds out how large it wants to be on a screen of this scale.</summary>
+    public static Size Measure(FrameworkElement element, Size room, double scale)
+    {
+        element.Measure(room); // now it has its parts. Without a window, WPF doesn't tell the scale to those that are added later
+        VisualTreeHelper.SetRootDpi(element, new DpiScale(scale, scale));
+        Again(element);
+        element.Measure(room);
+        return element.DesiredSize;
+
+        static void Again(DependencyObject part) // what was measured for the scale of this computer is some pixels off
+        {
+            (part as UIElement)?.InvalidateMeasure();
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++) Again(VisualTreeHelper.GetChild(part, i));
         }
     }
 
