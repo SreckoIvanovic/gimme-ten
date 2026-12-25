@@ -34,7 +34,8 @@ public sealed class StatsStore(string path, Action<string>? log = null)
             BreakOutcome.Completed => new DayStats { Breaks = 1, Squats = squats },
             BreakOutcome.OnHonor => new DayStats { Breaks = 1, Squats = squats, OnHonor = 1 },
             BreakOutcome.Skipped => new DayStats { Skipped = 1, Squats = squats },
-            _ => null, // nobody was there, or the computer was locked: nothing to count
+            _ when squats > 0 => new DayStats { Squats = squats }, // cut short, for example because the computer was locked
+            _ => null, // nobody was there
         };
         if (day == null) return;
         Add(_pending, Key(DateOnly.FromDateTime(end)), day);

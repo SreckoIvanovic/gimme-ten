@@ -22,11 +22,16 @@ public sealed class StatsTests : TempFolder
     [Theory]
     [InlineData(BreakOutcome.Interrupted)]
     [InlineData(BreakOutcome.TimedOut)]
-    public void A_break_nobody_took_is_not_counted(BreakOutcome outcome)
+    public void A_break_that_was_cut_short_is_none_but_its_squats_were_done(BreakOutcome outcome)
     {
-        new StatsStore(FilePath).Record(outcome, 2, Evening);
-
+        var stats = new StatsStore(FilePath);
+        stats.Record(outcome, 0, Evening);
         Assert.False(File.Exists(FilePath));
+
+        stats.Record(outcome, 7, Evening);
+
+        var day = stats.Sum(Today, 1);
+        Assert.Equal((0, 7, 0, 0), (day.Breaks, day.Squats, day.OnHonor, day.Skipped));
     }
 
     [Fact]
