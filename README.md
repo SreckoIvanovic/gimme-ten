@@ -39,11 +39,20 @@ comes down like a blind, you do ten squats, and it goes back up.
   no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
 - **Made to be read from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a
   screen reader, and it follows the contrast themes and the text size of Windows.
-- **Follows the day.** The light behind the blind is cold at night, nearly white at noon and orange in the evening.
+- **Eight themes.** Each is another kind of blind with something else behind it. Except for the neon sign, that follows the day: the
+  light behind the shutter is cold at night, nearly white at noon and orange in the evening.
+
+| Shutter | Lagoon | Riad | Neon |
+|:---:|:---:|:---:|:---:|
+| ![Dark metal with the light of day behind it](docs/screenshots/themes/shutter.webp) | ![Deep teal with round holes and water behind them](docs/screenshots/themes/lagoon.webp) | ![Deep blue with stars and a brass lantern behind them](docs/screenshots/themes/riad.webp) | ![Black lacquer with a neon sign across the street](docs/screenshots/themes/neon.webp) |
+| **Shoji** | **Reed** | **Trellis** | **Blossom** |
+| ![Paper in a dark wooden frame](docs/screenshots/themes/shoji.webp) | ![Pale reeds with a garden behind them](docs/screenshots/themes/reed.webp) | ![A white lattice with the blue sky behind it](docs/screenshots/themes/trellis.webp) | ![Pale pink with holes like cherry blossoms](docs/screenshots/themes/blossom.webp) |
+
+You choose one in the settings, and everything changes at once: the cover, the card, the windows and the menu.
 
 | The card | Settings |
 |:---:|:---:|
-| ![The card that announces a break](docs/screenshots/card.png) | ![The settings](docs/screenshots/settings.png) |
+| ![The card that announces a break](docs/screenshots/card.png) | ![The settings, with the themes on the right](docs/screenshots/settings.png) |
 
 ## Usage
 
@@ -61,8 +70,8 @@ For the camera to see you, stand 1.5 to 2 metres away with your face towards the
 tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and starts counting
 when your squat fits the picture.
 
-You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of squats (5, 10, 15 or 20). The settings are stored in
-`%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
+You can set the time between breaks (25, 45, 60 or 90 minutes), the number of squats (5, 10, 15 or 20) and the theme. The settings are
+stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
 
 ## How it works
 
@@ -71,8 +80,11 @@ You can set the time between breaks (25, 45, 60 or 90 minutes) and the number of
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
   still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. When the face
   gets bigger or smaller, you have moved, and it starts over from there.
-- **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture of a slat. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
-  picture with a single pixel for every slot. From one frame to the next, that is all that changes.
+- **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture with holes in it. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
+  picture with only a pixel or a few for every hole. From one frame to the next, that is all that changes.
+- **The themes:** each is a few [colours](src/GimmeTen/Core/Themes.cs) and a [shape for the holes](src/GimmeTen/Core/Weave.cs). [Tests](tests/GimmeTen.Tests/ThemeTests.cs)
+  measure whether the letters have enough contrast at every time of the day, and whether the number still stands out when the holes blur
+  into each other, as they do from afar.
 - **The schedule:** [`BreakScheduler`](src/GimmeTen/Core/BreakScheduler.cs) knows nothing about Windows. Once a second it is told what is going on and
   answers what to do, so hours of work are tested in milliseconds.
 - **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/Microphone.cs)) or the camera
@@ -107,13 +119,15 @@ To run the tests (they never turn on the camera):
 dotnet test
 ```
 
-They also draw every state of a break on screens from 800x600 to 4K, in contrast themes and with larger text. To look at the pictures,
+They also draw every state of a break on screens from 800x600 to 4K, all themes, contrast themes and larger text. To look at the pictures,
 set `GIMMETEN_PICTURES` to a folder first.
 
 ## Still missing
 
 - **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
   three out of three by day.
+- **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other seven were measured, and tried
+  with recorded squats.
 - **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
 - **Programs that never let go of the microphone,** such as OBS or some headset software. That looks like a call that doesn't end, so
   the break waits. The menu says which program it is, and the waiting can be turned off in the settings.
