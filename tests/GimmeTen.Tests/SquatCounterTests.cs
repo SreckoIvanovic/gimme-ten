@@ -159,6 +159,15 @@ public class SquatCounterTests
     }
 
     [Fact]
+    public void Looking_away_for_a_moment_is_no_squat_that_left_the_picture()
+    {
+        var counter = Watch(new Person { Face = 100, StandingAt = 200 }.Moves(6, _ => 0).Where(f => f.Seconds is < 3 or > 4.5));
+
+        Assert.Equal(SquatPhase.Standing, counter.Phase);
+        Assert.False(counter.LeftThePicture);
+    }
+
+    [Fact]
     public void Knows_how_much_of_the_picture_is_left_below()
     {
         var counter = Watch(new Person { Face = 100, StandingAt = 200 }.Moves(2, _ => 0));

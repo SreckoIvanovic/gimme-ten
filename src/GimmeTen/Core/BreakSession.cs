@@ -120,7 +120,9 @@ public sealed class BreakSession
         _lastFace = _now;
         _everSeen = true;
 
+        int before = _counter.Count;
         _counter.Add(sample.ToFrame());
+        bool squat = _counter.Count > before;
         _problem = Placement.Problem(_counter, face, sample.FrameHeight, InPlace);
         InPlace = _problem == null;
         if (Phase == BreakPhase.Framing && InPlace)
@@ -128,12 +130,14 @@ public sealed class BreakSession
             Phase = BreakPhase.Counting;
             BecameReady?.Invoke();
         }
+        // Whoever starts without waiting for that gets the squat too.
+        if (Phase == BreakPhase.Framing && squat && Placement.CanCount(_counter, sample.FrameHeight)) Phase = BreakPhase.Counting;
         if (Phase != BreakPhase.Counting) return;
 
         WatchDepth();
-        if (_counter.Count > Count)
+        if (squat)
         {
-            Count = _counter.Count;
+            Count++;
             Counted?.Invoke(Count);
             if (Count >= Target) End(BreakOutcome.Completed);
         }

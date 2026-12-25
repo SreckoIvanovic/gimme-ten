@@ -28,9 +28,12 @@ public sealed class SquatCounter
     private const double SizePerDrop = 0.15;            // people lean forward at the bottom: measured up to 1.47 at a drop of 2.7
     private const int MovedFrames = 5;
     private const double LostAfterSeconds = 1.5;
+    // On the way down and up the face is blurred and not found for up to 0.65 s. Longer means that the bottom was not seen either.
+    private const double GoneAfterSeconds = 0.8, GoneForSeconds = 4;
+    private const double Sinking = 0.12;                // face heights; more than a standing head moves
 
     private readonly Queue<(double Seconds, double Y, double Height)> _recent = new();
-    private double _standing, _size, _y, _now, _lastSeen = double.NegativeInfinity;
+    private double _standing, _size, _y, _now, _lastDrop, _lastSeen = double.NegativeInfinity;
     private int _moved;
 
     public int Count { get; private set; }
@@ -44,6 +47,12 @@ public sealed class SquatCounter
 
     /// <summary>No face for a while: time to tell the person.</summary>
     public bool IsLost => _now - _lastSeen > LostAfterSeconds;
+
+    /// <summary>Someone stands still, but the top of the head is outside of the picture.</summary>
+    public bool StandsCutOff { get; private set; }
+
+    /// <summary>The head went down, was gone, and came back: probably a squat that ended below the picture. Until one counts.</summary>
+    public bool LeftThePicture { get; private set; }
 
     /// <summary>Raised on the way up, once per squat.</summary>
     public event Action? Counted;
@@ -61,7 +70,8 @@ public sealed class SquatCounter
     {
         _now = frame.Seconds;
         if (frame.CenterY is not { } y || frame.FaceHeight <= 0) return;
-        double frames = Math.Clamp((frame.Seconds - _lastSeen) * 15, 0, 15);
+        double gone = frame.Seconds - _lastSeen, frames = Math.Clamp(gone * 15, 0, 15);
+        if (Phase == SquatPhase.Standing && gone is > GoneAfterSeconds and < GoneForSeconds && _lastDrop > Sinking) LeftThePicture = true;
         _lastSeen = frame.Seconds;
 
         if (Phase == SquatPhase.Calibrating)
@@ -73,6 +83,7 @@ public sealed class SquatCounter
             return;
         }
 
+        _lastDrop = (y - _standing) / _size;
         _y += Share(Smoothing, frames) * (y - _y);
         Drop = (_y - _standing) / _size;
         double size = frame.FaceHeight / _size;
@@ -97,6 +108,7 @@ public sealed class SquatCounter
         else if (Drop < UpAt)
         {
             Phase = SquatPhase.Standing;
+            LeftThePicture = false;
             Count++;
             Counted?.Invoke();
         }
@@ -104,17 +116,18 @@ public sealed class SquatCounter
 
     private void TryCalibrate()
     {
+        StandsCutOff = false;
         if (_recent.Count < StillFrames || _now - _recent.Peek().Seconds < StillSeconds) return;
         double height = Median(_recent.Select(r => r.Height));
         double spread = (_recent.Max(r => r.Y) - _recent.Min(r => r.Y)) / height;
         double growth = (_recent.Max(r => r.Height) - _recent.Min(r => r.Height)) / height;
         if (spread > StillSpread || growth > 0.2) return;
-        if (IsCutOff(_recent.Min(r => r.Y), height)) return;
+        if (StandsCutOff = IsCutOff(_recent.Min(r => r.Y), height)) return;
 
         _standing = _y = Median(_recent.Select(r => r.Y));
         _size = height;
         _moved = 0;
-        Drop = 0;
+        Drop = _lastDrop = 0;
         Phase = SquatPhase.Standing;
     }
 
