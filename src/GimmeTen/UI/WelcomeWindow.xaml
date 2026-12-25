@@ -14,7 +14,7 @@
     </Window.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
-            <ui:SquattingBlind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
+            <ui:SquattingBlind x:Name="Blind" Height="204" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
             <StackPanel x:Name="Words" Width="546">
                 <Border Style="{StaticResource Row}" Padding="24,20">
                     <StackPanel>
@@ -22,6 +22,7 @@
                         <TextBlock Style="{StaticResource Point}" Text="When it's time, a blind comes down over the screen. Stand up, step back and squat: it goes up again after the last one."/>
                         <TextBlock Style="{StaticResource Point}" Text="The camera counts, and only during a break. Pictures are never saved and never leave this computer."/>
                         <TextBlock Style="{StaticResource Point}" Text="Holding Esc for three seconds always gets you out. If something hurts, skip the break."/>
+                        <TextBlock Style="{StaticResource Point}" Text="To change this or choose a theme, click the icon next to the clock."/>
                     </StackPanel>
                 </Border>
                 <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" IsChecked="True"/>
