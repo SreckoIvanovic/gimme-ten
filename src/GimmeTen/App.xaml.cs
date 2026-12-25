@@ -117,7 +117,7 @@ public partial class App : Application
     private void CheckCamera(string folder)
     {
         var window = new CameraCheckWindow(() => HeadSources.Create(_options.NoCamera, _settings.Current.Camera), Path.Combine(folder, "recordings"), _sounds);
-        window.Closed += (_, _) => Shutdown();
+        window.Closed += async (_, _) => { await window.CameraOff; Shutdown(); };
         window.Show();
     }
 

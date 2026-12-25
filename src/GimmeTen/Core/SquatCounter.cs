@@ -16,17 +16,20 @@ public sealed class SquatCounter
     /// <summary>How close to standing it has to come back before the squat counts.</summary>
     public double UpAt { get; init; } = 0.6;
 
-    private const int StillFrames = 10;                 // about 0.7 s at 15 frames per second
+    private const double StillSeconds = 0.6;            // measured in time: a dark room or a slow computer means fewer frames
+    private const int StillFrames = 4;
     private const double StillSpread = 0.15;            // face heights
+    private const double RoomAbove = 0.1;               // a face at the top edge is cut off: the next move is to fix that, not a squat
     // Shares of the way to go, per frame at 15 frames per second. Fewer or missed frames take bigger steps.
     private const double Smoothing = 0.6;
     private const double Follow = 0.03;                 // people drift a little between squats
     private const double FollowUp = 0.15;               // standing is as high as the head goes, so upwards it is followed sooner
     private const double MinSize = 0.7, MaxSize = 1.4;  // of the face while standing: leaning in is not a squat
+    private const double SizePerDrop = 0.15;            // people lean forward at the bottom: measured up to 1.47 at a drop of 2.7
     private const int MovedFrames = 5;
     private const double LostAfterSeconds = 1.5;
 
-    private readonly Queue<(double Y, double Height)> _recent = new();
+    private readonly Queue<(double Seconds, double Y, double Height)> _recent = new();
     private double _standing, _size, _y, _now, _lastSeen = double.NegativeInfinity;
     private int _moved;
 
@@ -47,7 +50,7 @@ public sealed class SquatCounter
 
     /// <summary>False when the head would leave the picture at the bottom: ask the person to step back or tilt the screen.</summary>
     public bool HasRoomBelow(double frameHeight) =>
-        Phase == SquatPhase.Calibrating || (frameHeight - _standing) / _size > DownAt + 0.6;
+        Phase == SquatPhase.Calibrating || (frameHeight - _standing) / _size > DownAt + 1.0;
 
     public void Add(HeadFrame frame)
     {
@@ -58,8 +61,9 @@ public sealed class SquatCounter
 
         if (Phase == SquatPhase.Calibrating)
         {
-            _recent.Enqueue((y, frame.FaceHeight));
-            if (_recent.Count > StillFrames) _recent.Dequeue();
+            _recent.Enqueue((_now, y, frame.FaceHeight));
+            // As short as possible, but never shorter than it takes to tell that someone stands still.
+            while (_recent.Count > StillFrames && _now - _recent.ElementAt(1).Seconds >= StillSeconds) _recent.Dequeue();
             TryCalibrate();
             return;
         }
@@ -70,8 +74,9 @@ public sealed class SquatCounter
 
         if (Phase == SquatPhase.Standing)
         {
-            // Closer, farther or higher than where we started (someone got up from the chair): start over from there.
-            if (size is < MinSize or > MaxSize || Drop < -0.5)
+            // Closer, farther or higher than where we started (someone got up from the chair), or the head doesn't fit in
+            // the picture yet: start over from there. During the squats a head at the top edge is no reason to stop.
+            if (size < MinSize || size > MaxSize + SizePerDrop * Math.Max(0, Drop) || Drop < -0.5 || (Count == 0 && IsCutOff(y, frame.FaceHeight)))
             {
                 if (++_moved >= MovedFrames) Recalibrate();
                 return;
@@ -94,11 +99,12 @@ public sealed class SquatCounter
 
     private void TryCalibrate()
     {
-        if (_recent.Count < StillFrames) return;
+        if (_recent.Count < StillFrames || _now - _recent.Peek().Seconds < StillSeconds) return;
         double height = Median(_recent.Select(r => r.Height));
         double spread = (_recent.Max(r => r.Y) - _recent.Min(r => r.Y)) / height;
         double growth = (_recent.Max(r => r.Height) - _recent.Min(r => r.Height)) / height;
         if (spread > StillSpread || growth > 0.2) return;
+        if (IsCutOff(_recent.Min(r => r.Y), height)) return;
 
         _standing = _y = Median(_recent.Select(r => r.Y));
         _size = height;
@@ -106,6 +112,8 @@ public sealed class SquatCounter
         Drop = 0;
         Phase = SquatPhase.Standing;
     }
+
+    private static bool IsCutOff(double y, double height) => y < (0.5 + RoomAbove) * height;
 
     private void Recalibrate()
     {

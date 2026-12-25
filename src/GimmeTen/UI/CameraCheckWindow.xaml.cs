@@ -23,6 +23,9 @@ internal partial class CameraCheckWindow : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<string, TextBlock> _values = [];
 
+    /// <summary>Done when the camera is off after the window was closed.</summary>
+    public Task CameraOff { get; private set; } = Task.CompletedTask;
+
     private IHeadSource? _source;
     private SquatCounter _counter = new();
     private HeadSample _last;
@@ -42,7 +45,7 @@ internal partial class CameraCheckWindow : Window
         InitializeComponent();
         foreach (string name in new[] { "Face width", "Face height", "Drop", "Room below", "Pictures per second", "Faces looked for per second", "Without a face (last 10 s)", "Picture" }) AddNumber(name);
         _refresh.Tick += (_, _) => ShowNumbers();
-        Closed += async (_, _) => await CloseCameraAsync();
+        Closed += (_, _) => CameraOff = CloseCameraAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)

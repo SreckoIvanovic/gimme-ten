@@ -20,7 +20,6 @@ public sealed record CameraInfo(string Id, string Name)
 /// </summary>
 internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadSource
 {
-    private const double SecondsBetweenDetections = 1 / 15.0;
     private const int PictureBuffers = 4; // the screen may still be copying the last one
 
     private sealed record Candidate(string Id, string Name, MediaFrameSourceGroup Group, string SourceId, int Rank);
@@ -34,7 +33,8 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
     private FaceDetector? _detector;
     private byte[] _gray = [];
     private int _picture, _detecting;
-    private double _nextDetection, _lastFaceAt;
+    private readonly Pace _pace = new(1 / 15.0);
+    private double _lastFaceAt;
     private FaceBox? _lastFace;
 
     public event Action<HeadSample>? Sampled;
@@ -231,8 +231,8 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
             bitmap.CopyToBuffer(pixels.AsBuffer());
             PictureReady?.Invoke(new CameraPicture(pixels, width, height));
 
-            if (now < _nextDetection || Interlocked.Exchange(ref _detecting, 1) == 1) return;
-            _nextDetection = now + SecondsBetweenDetections;
+            if (Volatile.Read(ref _detecting) == 1 || !_pace.IsDue(now)) return;
+            Volatile.Write(ref _detecting, 1); // only this thread sets it
             ToGray(pixels, width * height);
             _ = DetectAsync(now, width, height);
         }

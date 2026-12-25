@@ -28,6 +28,11 @@ public class SquatCounterTests
     public void Frames_without_a_face_are_skipped() =>
         Assert.Equal(10, Watch(new Person { Missed = 0.2 }.Moves(32, Squats(count: 10))).Count);
 
+    /// <summary>Measured with a real person: the face looks almost half as big again at the bottom.</summary>
+    [Fact]
+    public void Leaning_forward_in_a_squat_still_counts() =>
+        Assert.Equal(10, Watch(new Person { FramesPerSecond = 8, Missed = 0.1 }.Moves(27, Squats(2.7, 1.5, count: 10, rest: 1), t => 1 + Squats(0.5, 1.5, count: 10, rest: 1)(t))).Count);
+
     [Fact]
     public void Slowly_sinking_while_squatting() =>
         Assert.Equal(10, Watch(new Person().Moves(32, t => Squats(count: 10)(t) + 0.8 * t / 31)).Count);
@@ -82,6 +87,15 @@ public class SquatCounterTests
     [Fact]
     public void Leaning_towards_the_screen_does_not_count() =>
         Assert.Equal(0, Watch(new Person().Moves(31, Squats(depth: 1.6), t => 1 + Squats(depth: 0.8)(t))).Count);
+
+    /// <summary>Stands well, comes closer until the head touches the top edge, bends down to tilt the screen.</summary>
+    [Fact]
+    public void Bending_to_tilt_the_screen_before_the_head_fits_does_not_count() =>
+        Assert.Equal(0, Watch(new Person { StandingAt = 150 }.Moves(7, t => -0.95 * Ease(t - 1.5) + Squats(1.9, 1.5, 4, 1)(t), t => 1 + Squats(0.35, 1.5, 4, 1)(t))).Count);
+
+    [Fact]
+    public void A_head_that_gets_to_the_top_edge_during_the_squats_still_counts() =>
+        Assert.Equal(10, Watch(new Person { StandingAt = 130 }.Moves(32, t => Squats(count: 10)(t) - 0.8 * Ease((t - 5) / 10))).Count);
 
     [Fact]
     public void Sitting_down_and_staying_there_does_not_count()
