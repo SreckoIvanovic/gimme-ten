@@ -26,6 +26,7 @@ internal static class Texts
         BreakHint.StandStill => "Stand still for a moment",
         BreakHint.Ready => "Ready. Squat!",
         BreakHint.Deeper => "A little deeper",
+        BreakHint.LookUp => "Look at the screen",
         BreakHint.LastOne => "Last one",
         _ => "",
     };
@@ -35,8 +36,10 @@ internal static class Texts
     {
         BreakHint.StandUp => "The camera has to see your head.",
         BreakHint.NoFace => "The camera can't see your face. Tilting the screen can help too.",
-        BreakHint.StepBack or BreakHint.TiltDown => "Your squat doesn't fit in the picture yet.",
-        BreakHint.TiltUp => "Your head doesn't fit in the picture yet.",
+        BreakHint.StepBack => "Your squat doesn't fit in the picture yet.",
+        BreakHint.TiltDown => "Your squat doesn't fit in the picture yet. Stepping back can help too.",
+        BreakHint.TiltUp => "Your head doesn't fit in the picture yet. Stepping back can help too.",
+        BreakHint.LookUp => "The camera loses your face on the way down.",
         _ => "",
     };
 

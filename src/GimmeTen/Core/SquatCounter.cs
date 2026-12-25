@@ -30,7 +30,7 @@ public sealed class SquatCounter
     private const double LostAfterSeconds = 1.5;
     // On the way down and up the face is blurred and not found for up to 0.65 s. Longer means that the bottom was not seen either.
     private const double GoneAfterSeconds = 0.8, GoneForSeconds = 4;
-    private const double Sinking = 0.12;                // face heights; more than a standing head moves
+    private const double Sinking = 0.1;                 // face heights; more than a standing head moves
 
     private readonly Queue<(double Seconds, double Y, double Height)> _recent = new();
     private double _standing, _size, _y, _now, _lastDrop, _lastSeen = double.NegativeInfinity;
@@ -51,8 +51,11 @@ public sealed class SquatCounter
     /// <summary>Someone stands still, but the top of the head is outside of the picture.</summary>
     public bool StandsCutOff { get; private set; }
 
-    /// <summary>The head went down, was gone, and came back: probably a squat that ended below the picture. Until one counts.</summary>
-    public bool LeftThePicture { get; private set; }
+    /// <summary>
+    /// How often the head went down, was gone, and came back: probably squats that ended below the picture. Since the last one
+    /// that counted, and since the person or the screen has moved.
+    /// </summary>
+    public int Missed { get; private set; }
 
     /// <summary>Raised on the way up, once per squat.</summary>
     public event Action? Counted;
@@ -71,7 +74,7 @@ public sealed class SquatCounter
         _now = frame.Seconds;
         if (frame.CenterY is not { } y || frame.FaceHeight <= 0) return;
         double gone = frame.Seconds - _lastSeen, frames = Math.Clamp(gone * 15, 0, 15);
-        if (Phase == SquatPhase.Standing && gone is > GoneAfterSeconds and < GoneForSeconds && _lastDrop > Sinking) LeftThePicture = true;
+        if (Phase == SquatPhase.Standing && gone is > GoneAfterSeconds and < GoneForSeconds && Math.Max(_lastDrop, (y - _standing) / _size) > Sinking) Missed++;
         _lastSeen = frame.Seconds;
 
         if (Phase == SquatPhase.Calibrating)
@@ -108,7 +111,7 @@ public sealed class SquatCounter
         else if (Drop < UpAt)
         {
             Phase = SquatPhase.Standing;
-            LeftThePicture = false;
+            Missed = 0;
             Count++;
             Counted?.Invoke();
         }
@@ -135,6 +138,7 @@ public sealed class SquatCounter
     {
         _recent.Clear();
         Drop = 0;
+        Missed = 0;
         Phase = SquatPhase.Calibrating;
     }
 

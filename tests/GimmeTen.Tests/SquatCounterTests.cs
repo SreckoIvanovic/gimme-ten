@@ -164,7 +164,7 @@ public class SquatCounterTests
         var counter = Watch(new Person { Face = 100, StandingAt = 200 }.Moves(6, _ => 0).Where(f => f.Seconds is < 3 or > 4.5));
 
         Assert.Equal(SquatPhase.Standing, counter.Phase);
-        Assert.False(counter.LeftThePicture);
+        Assert.Equal(0, counter.Missed);
     }
 
     [Fact]

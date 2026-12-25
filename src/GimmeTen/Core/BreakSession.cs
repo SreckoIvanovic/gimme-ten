@@ -31,7 +31,7 @@ public enum BreakOutcome
 }
 
 /// <summary>What to tell the person right now.</summary>
-public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, TiltDown, StandStill, Ready, Deeper, LastOne }
+public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, TiltDown, StandStill, Ready, Deeper, LookUp, LastOne }
 
 /// <summary>
 /// One break from the moment the cover comes down. Knows nothing about windows or cameras: it gets the time, what the
@@ -45,13 +45,17 @@ public sealed class BreakSession
     private const double PaceStands = 3, PaceIsUpAgain = 5.4;
     private const double SilentCamera = 10;     // no frames at all for this long: something is wrong with it
     private const double OfferAfterLost = 15;   // no face for this long: offer the countdown
-    private const double OfferAfterFraming = 30; // or when there is no way to fit in the picture
+    private const double OfferAfterNothing = 30; // or when nothing gets counted, for whatever reason
     private const double DoneSeconds = 2.2;
     private const double HintSeconds = 0.5;     // a hint has to be true for this long, so they don't flicker
     private const double DeeperSeconds = 2.5;
+    private const double OutOfSight = 0.3;      // a gap in which the head can have been somewhere else
 
     private readonly SquatCounter _counter = new();
-    private double _now, _lastFrame, _lastFace, _countdownEnds, _doneAt, _deeperUntil = double.NegativeInfinity, _deepest;
+    private readonly Placement _placement = new();
+    private double _now, _lastFrame, _lastFace, _progress, _countdownEnds, _doneAt;
+    private double _deeperUntil = double.NegativeInfinity, _deepest, _lastDepth;
+    private bool _turnedUnseen;
     private BreakHint _candidate = BreakHint.StandUp;
     private double _candidateSince;
     private BreakHint? _problem;
@@ -125,7 +129,7 @@ public sealed class BreakSession
         if (_now - _lastFrame > SilentCamera) { CameraFailed(CameraProblem.Failed); return; }
 
         double lost = _now - _lastFace;
-        OffersCountdown = Phase != BreakPhase.Starting && (lost > OfferAfterLost || (Phase == BreakPhase.Framing && _now > OfferAfterFraming));
+        OffersCountdown = Phase != BreakPhase.Starting && (lost > OfferAfterLost || _now - _progress > OfferAfterNothing);
         if (lost > 1.5) InPlace = false;
         ChooseHint(lost);
     }
@@ -136,27 +140,29 @@ public sealed class BreakSession
         _lastFrame = _now;
         if (Phase == BreakPhase.Starting) (Phase, _lastFace) = (BreakPhase.Framing, _now);
         if (sample.Face is not { } face) return;
+        double gone = _now - _lastFace;
         _lastFace = _now;
         _everSeen = true;
 
         int before = _counter.Count;
         _counter.Add(sample.ToFrame());
         bool squat = _counter.Count > before;
-        _problem = Placement.Problem(_counter, face, sample.FrameHeight, InPlace);
+        _problem = _placement.See(_counter, sample, face, InPlace);
         InPlace = _problem == null;
+        // Whoever starts without waiting to be told gets the squat too.
+        if (Phase == BreakPhase.Framing && squat && _placement.CanCount) Phase = BreakPhase.Counting;
         if (Phase == BreakPhase.Framing && InPlace)
         {
-            Phase = BreakPhase.Counting;
+            (Phase, _progress) = (BreakPhase.Counting, _now);
             BecameReady?.Invoke();
         }
-        // Whoever starts without waiting for that gets the squat too.
-        if (Phase == BreakPhase.Framing && squat && Placement.CanCount(_counter, sample.FrameHeight)) Phase = BreakPhase.Counting;
         if (Phase != BreakPhase.Counting) return;
 
-        WatchDepth();
+        WatchDepth(gone);
         if (squat)
         {
             Count++;
+            _progress = _now;
             Counted?.Invoke(Count);
             if (Count >= Target) End(BreakOutcome.Completed);
         }
@@ -195,14 +201,20 @@ public sealed class BreakSession
 
     // ---- hints ---------------------------------------------------------------------------------------------------
 
-    /// <summary>Someone who turns around too early should hear why it didn't count.</summary>
-    private void WatchDepth()
+    /// <summary>Someone who turns around too early should hear why it didn't count. But only when it was seen: after a gap nobody
+    /// knows how deep that was.</summary>
+    private void WatchDepth(double gone)
     {
-        if (_counter.Phase != SquatPhase.Standing) { _deepest = 0; return; }
-        _deepest = Math.Max(_deepest, Depth);
-        if (Depth > 0.25) return;
-        if (_deepest is > 0.6 and < 1) _deeperUntil = _now + DeeperSeconds;
-        _deepest = 0;
+        double last = _lastDepth;
+        _lastDepth = Depth;
+        if (_counter.Phase == SquatPhase.Standing)
+        {
+            if (gone > OutOfSight && last >= _deepest && Depth < last) _turnedUnseen = true;
+            _deepest = Math.Max(_deepest, Depth);
+            if (Depth > 0.25) return;
+            if (!_turnedUnseen && _deepest is > 0.6 and < 1) _deeperUntil = _now + DeeperSeconds;
+        }
+        (_deepest, _turnedUnseen) = (0, false);
     }
 
     private void ChooseHint(double lost)

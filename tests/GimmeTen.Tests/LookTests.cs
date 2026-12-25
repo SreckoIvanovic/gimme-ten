@@ -11,6 +11,13 @@ public class LookTests : TempFolder
     private static Stage Standing(int squats = 10) => new Stage(squats).Watch(new Person { Face = 90 }.Moves(3, _ => 0));
     private static Stage After(int count, int squats = 10) => new Stage(squats).Watch(new Person { Face = 90 }.Moves(2.5 + count * 3, Squats(start: 2, count: count)));
 
+    /// <summary>Four squats, and then more than half a minute of others in which the face is gone.</summary>
+    private static Stage Losing(double standingAt)
+    {
+        var (person, deep) = (new Person { Face = 90, StandingAt = standingAt }, Squats(depth: 2.8, start: 2));
+        return new Stage().Watch(person.Moves(14, Squats(start: 2, count: 4))).Watch(person.Moves(35.6, deep).Select(f => deep(f.Seconds) > 0.4 ? new HeadFrame(f.Seconds, null) : f));
+    }
+
     /// <summary>Every state a break can be in.</summary>
     internal static readonly Dictionary<string, Func<Stage>> States = new()
     {
@@ -24,6 +31,8 @@ public class LookTests : TempFolder
         ["counting"] = () => After(4),
         ["down"] = () => After(4).Watch(new Person { Face = 90 }.Moves(1.6, Squats(start: 0.1))),
         ["deeper"] = () => After(4).Watch(new Person { Face = 90 }.Moves(3.6, Squats(depth: 1.15, start: 0.1, count: 1))),
+        ["look-up"] = () => Losing(standingAt: 200),
+        ["too-deep"] = () => Losing(standingAt: 420),
         ["last-one"] = () => After(9),
         ["twenty"] = () => After(19, 20),
         ["busy"] = () => { var s = new Stage().Wait(1); s.Session.CameraFailed(CameraProblem.Busy); return s.Wait(28.5); },

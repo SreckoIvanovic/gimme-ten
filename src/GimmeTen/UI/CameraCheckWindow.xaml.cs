@@ -28,6 +28,7 @@ internal partial class CameraCheckWindow : Window
 
     private IHeadSource? _source;
     private SquatCounter _counter = new();
+    private Placement _placement = new();
     private HeadSample _last;
     private BreakHint? _problem;
     private bool _fits;
@@ -95,8 +96,7 @@ internal partial class CameraCheckWindow : Window
         {
             await source.StartAsync();
             Placeholder.Text = "";
-            _counter = new SquatCounter();
-            _fits = false;
+            (_counter, _placement, _fits) = (new(), new(), false);
             CameraButton.Content = "Turn off the camera";
             RecordButton.IsEnabled = true;
             _refresh.Start();
@@ -142,7 +142,7 @@ internal partial class CameraCheckWindow : Window
             Count.Text = _counter.Count.ToString(CultureInfo.InvariantCulture);
             _sounds.Count(Math.Min(_counter.Count, 10), 10);
         }
-        if (sample.Face is { } face) _fits = (_problem = Placement.Problem(_counter, face, sample.FrameHeight, _fits)) == null;
+        if (sample.Face is { } face) _fits = (_problem = _placement.See(_counter, sample, face, _fits)) == null;
         View.Ready = _fits;
         View.Show(sample, _counter.LineY, _counter.Drop / _counter.DownAt);
 
@@ -185,7 +185,7 @@ internal partial class CameraCheckWindow : Window
     {
         if (_recording != null) { StopRecording(); return; }
         _target = int.TryParse(SquatsBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
-        _counter = new SquatCounter();
+        (_counter, _placement, _fits) = (new(), new(), false);
         Count.Text = "0";
         _recording = [];
         _recordingStart = _reachedAt = _clock.Elapsed.TotalSeconds;

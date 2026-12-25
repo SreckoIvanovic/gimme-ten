@@ -36,12 +36,45 @@ public class BreakSessionTests
     [Fact]
     public void A_squat_that_was_seen_counts_even_from_a_place_that_could_be_better()
     {
-        var stage = new Stage(3).Watch(new Person { Face = 100, StandingAt = 460 }.Moves(14, Squats(depth: 1.9, start: 3, count: 3)));
+        var stage = new Stage(3).Watch(new Person { Face = 100, StandingAt = 460 }.Moves(7, Squats(depth: 1.9, seconds: 1.5, start: 1.5, count: 3)));
 
-        Assert.Equal(BreakHint.TiltDown, stage.Hints[1]);
         Assert.Null(stage.ReadyAt);
         Assert.Equal([1, 2, 3], stage.Counts);
         Assert.Equal([BreakOutcome.Completed], stage.Outcomes);
+        // Once a squat was seen from there, nobody has to move any more.
+        Assert.Equal([BreakHint.StandUp, BreakHint.TiltDown, BreakHint.None, BreakHint.LastOne, BreakHint.None], stage.Hints);
+    }
+
+    [Fact]
+    public void Coming_back_to_a_place_that_has_worked_needs_no_advice()
+    {
+        var person = new Person { Face = 100, StandingAt = 460 };
+        var stage = new Stage().Watch(person.Moves(4, Squats(depth: 1.9, seconds: 1.5, start: 1.5, count: 1))).Nobody(5);
+        int before = stage.Hints.Count;
+
+        stage.Watch(person.Moves(4, Squats(depth: 1.9, seconds: 1.5, start: 1.5, count: 1)));
+
+        Assert.Equal([1, 2], stage.Counts);
+        Assert.Equal([BreakHint.None], stage.Hints[before..]);
+    }
+
+    [Fact]
+    public void Whoever_cannot_do_anything_about_the_place_may_try_it_after_a_while()
+    {
+        var stage = new Stage().Watch(new Person { Face = 100, StandingAt = 460 }.Moves(9, _ => 0));
+
+        Assert.Equal([BreakHint.StandUp, BreakHint.TiltDown, BreakHint.Ready], stage.Hints);
+        Assert.InRange(stage.ReadyAt!.Value, 5, 7);
+        Assert.True(stage.Session.InPlace);
+    }
+
+    [Fact]
+    public void But_not_where_a_squat_cannot_be_told_from_bending_down()
+    {
+        var stage = new Stage().Watch(new Person { Face = 100, StandingAt = 500 }.Moves(20, _ => 0));
+
+        Assert.Equal([BreakHint.StandUp, BreakHint.TiltDown], stage.Hints);
+        Assert.Null(stage.ReadyAt);
     }
 
     [Fact]
@@ -60,6 +93,59 @@ public class BreakSessionTests
         stage.Watch(person.Moves(6, Squats(depth: 1.8, start: 1, count: 1)));
 
         Assert.Equal([1], stage.Counts);
+        Assert.Equal(BreakHint.None, stage.Session.Hint);
+    }
+
+    /// <summary>What the camera sees of a person whose face is gone during some of the squats.</summary>
+    private static IEnumerable<HeadFrame> Losing(Person person, double seconds, Func<double, double> squats, Func<double, bool> gone) =>
+        person.Moves(seconds, squats).Select(f => squats(f.Seconds) > 0.4 && gone(f.Seconds) ? new HeadFrame(f.Seconds, null) : f);
+
+    [Fact]
+    public void A_deep_squat_can_leave_the_picture_even_from_a_good_place()
+    {
+        // The first and the last one are seen, those in between are a little too deep.
+        var stage = new Stage(4).Watch(Losing(new Person { Face = 100, StandingAt = 400 }, 18, Squats(depth: 2.8, start: 2, count: 4), t => t is > 5 and < 11));
+
+        Assert.Equal([1, 2], stage.Counts);
+        Assert.Equal([BreakHint.StandUp, BreakHint.Ready, BreakHint.None, BreakHint.TiltDown, BreakHint.None], stage.Hints);
+    }
+
+    [Fact]
+    public void A_look_at_the_feet_before_the_first_squat_is_no_squat()
+    {
+        double Look(double t) => t is > 3 and < 4.5 ? 0.3 : 0;
+        var stage = new Stage().Watch(new Person { Face = 100, StandingAt = 400 }.Moves(8, Look).Select(f => Look(f.Seconds) > 0 && f.Seconds > 3.2 ? new HeadFrame(f.Seconds, null) : f));
+
+        Assert.Equal([BreakHint.StandUp, BreakHint.Ready], stage.Hints);
+    }
+
+    [Fact]
+    public void Who_looks_at_the_floor_during_the_squats_hears_about_it()
+    {
+        // There is more than enough room, so the picture isn't the reason.
+        var stage = new Stage().Watch(Losing(new Person { Face = 100, StandingAt = 200 }, 12, Squats(start: 2, count: 3), _ => true));
+
+        Assert.Empty(stage.Counts);
+        Assert.Equal([BreakHint.StandUp, BreakHint.Ready, BreakHint.LookUp], stage.Hints);
+
+        stage.Watch(new Person { Face = 100, StandingAt = 200 }.Moves(5, Squats(start: 1, count: 1)));
+
+        Assert.Equal([1], stage.Counts);
+        Assert.Equal(BreakHint.None, stage.Session.Hint);
+    }
+
+    [Theory]
+    [InlineData(370, false)] // tilts the screen from where they are, so that the head is higher in the picture
+    [InlineData(416, true)]  // walks to the computer and back
+    public void A_place_that_was_changed_gets_a_new_chance(double standingAt, bool walks)
+    {
+        var person = new Person { Face = 100, StandingAt = 430 };
+        var stage = new Stage().Watch(person.Moves(7, Squats(start: 2, count: 1))).Watch(Losing(person, 8, Squats(depth: 2.8, count: 2), _ => true));
+        Assert.Equal(BreakHint.TiltDown, stage.Session.Hint);
+
+        if (walks) stage.Watch(new Person { Face = 300, StandingAt = 300 }.Moves(3, _ => 0));
+        stage.Watch(new Person { Face = 100, StandingAt = standingAt }.Moves(4, _ => 0));
+
         Assert.Equal(BreakHint.None, stage.Session.Hint);
     }
 
@@ -146,6 +232,17 @@ public class BreakSessionTests
     }
 
     [Fact]
+    public void A_squat_that_turned_around_unseen_is_not_called_too_shallow()
+    {
+        // Seen until it is almost deep enough, and then not until the person stands again.
+        var squat = Squats(seconds: 1.4, start: 2, count: 1);
+        var stage = new Stage().Watch(new Person { Face = 80 }.Moves(7, squat).Select(f => f.Seconds is > 2.45 and < 3.1 ? new HeadFrame(f.Seconds, null) : f));
+
+        Assert.Empty(stage.Counts);
+        Assert.Equal([BreakHint.StandUp, BreakHint.Ready], stage.Hints);
+    }
+
+    [Fact]
     public void Full_squats_never_get_that_hint()
     {
         var stage = new Stage().Watch(new Person { Face = 80 }.Moves(40, Squats(start: 2)));
@@ -176,6 +273,20 @@ public class BreakSessionTests
         var stage = new Stage().Watch(new Person { Face = 200, StandingAt = 420 }.Moves(32, _ => 0));
 
         Assert.True(stage.Session.OffersCountdown);
+    }
+
+    [Fact]
+    public void Half_a_minute_in_which_nothing_counts_gets_the_way_out_too()
+    {
+        var stage = new Stage().Watch(new Person { Face = 80 }.Moves(29, Squats(depth: 1.15, start: 2)));
+        Assert.False(stage.Session.OffersCountdown);
+
+        stage.Watch(new Person { Face = 80 }.Moves(4, Squats(depth: 1.15)));
+        Assert.True(stage.Session.OffersCountdown);
+
+        stage.Watch(new Person { Face = 80 }.Moves(5, Squats(count: 1)));
+        Assert.Equal([1], stage.Counts);
+        Assert.False(stage.Session.OffersCountdown);
     }
 
     [Fact]
