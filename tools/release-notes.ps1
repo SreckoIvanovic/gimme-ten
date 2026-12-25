@@ -1,17 +1,15 @@
 # Writes the text of a release: what CHANGELOG.md says about the version, how to install it, and the checksum of the file.
 param(
-    [Parameter(Mandatory)][string]$Tag, # like v0.1.0
-    [Parameter(Mandatory)][string]$Exe
+    [Parameter(Mandatory)][string]$Exe,
+    [switch]$Final # not only a try: CHANGELOG.md must no longer say that this version is not released yet
 )
 $ErrorActionPreference = 'Stop'
-$version = $Tag -replace '^v', ''
-$built = (Get-Item $Exe).VersionInfo.ProductVersion -replace '\+.*$', ''
-if ($built -ne $version) { throw "The tag says $version, but the app was built as $built." }
+$version = (Get-Item $Exe).VersionInfo.ProductVersion -replace '\+.*$'
 
 $changelog = Get-Content (Join-Path $PSScriptRoot '../CHANGELOG.md') -Raw -Encoding utf8
 if ($changelog -notmatch "(?ms)^## $([regex]::Escape($version))(?![\d.])[^\n]*\n(.*?)(?=^## |\z)") { throw "CHANGELOG.md has nothing about $version." }
 $changes = $Matches[1].Trim()
-if ($Matches[0] -match 'not released yet') { throw "CHANGELOG.md still says that $version is not released yet." }
+if ($Final -and $Matches[0] -match 'not released yet') { throw "CHANGELOG.md still says that $version is not released yet." }
 
 @"
 $changes

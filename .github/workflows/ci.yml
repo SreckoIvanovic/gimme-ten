@@ -3,16 +3,21 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*'] # a tag like v0.2.0 prepares a release
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch: # by hand: also prepares a release
+    inputs:
+      draft:
+        description: Create a draft of the release. Without this, everything is only tried out.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# Every commit gets its own result. Only an older state of a pull request isn't worth finishing.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -50,17 +55,17 @@ jobs:
           path: pictures
           retention-days: 14
       - name: Keep the app for the release
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: GimmeTen
           path: publish/GimmeTen.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   release:
-    name: Draft of a release
-    if: github.ref_type == 'tag'
+    name: Prepare a release
+    if: github.event_name == 'workflow_dispatch'
     needs: [test, app]
     runs-on: windows-latest
     timeout-minutes: 10
@@ -74,12 +79,19 @@ jobs:
         with:
           name: GimmeTen
       - name: Write the text
-        run: ./tools/release-notes.ps1 -Tag $env:GITHUB_REF_NAME -Exe GimmeTen.exe | Out-File notes.md -Encoding utf8
-      - uses: actions/attest@v4
+        run: |
+          ./tools/release-notes.ps1 -Exe GimmeTen.exe -Final:$${{ inputs.draft }} | Out-File notes.md -Encoding utf8
+          Get-Content notes.md | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8
+      - name: Sign where it was built
+        if: inputs.draft
+        uses: actions/attest@v4
         with:
           subject-path: GimmeTen.exe
-      # Nobody else sees it until it is published by hand.
+      # Nobody else sees the draft. It is published by hand, and only that creates the tag.
       - name: Create the draft
-        run: gh release create $env:GITHUB_REF_NAME GimmeTen.exe --draft --verify-tag --title "Gimme Ten $($env:GITHUB_REF_NAME -replace '^v', '')" --notes-file notes.md
+        if: inputs.draft
+        run: |
+          $version = (Get-Item GimmeTen.exe).VersionInfo.ProductVersion -replace '\+.*$'
+          gh release create "v$version" GimmeTen.exe --draft --target $env:GITHUB_SHA --title "Gimme Ten $version" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

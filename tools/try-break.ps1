@@ -2,7 +2,7 @@
 # It covers the screen for about 20 seconds.
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [string]$Pictures # a folder for a picture of the screen every second
+    [string]$Pictures # a folder for pictures of the screen, one every second once it is covered
 )
 $ErrorActionPreference = 'Stop'
 $data = Join-Path ([IO.Path]::GetTempPath()) "gimme-ten-$([guid]::NewGuid().ToString('n'))"
@@ -19,7 +19,7 @@ for ($second = 1; -not $app.WaitForExit([int][Math]::Max(0, $second * 1000 - $cl
         Stop-Process -Id $app.Id -Force
         throw 'The break did not end by itself.'
     }
-    if ($Pictures) {
+    if ($Pictures -and $second -gt 6) {
         $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
         $picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
         $graphics = [Drawing.Graphics]::FromImage($picture)
