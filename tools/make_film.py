@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 PER_SECOND = 25  # as in FilmTests.cs
+SECOND_SQUAT = 232  # the frame before it. By then there is something to see in every scene
 
 
 def make(frames: list[Path], out: Path, width: int, quality: int) -> str:
@@ -29,8 +30,13 @@ if __name__ == "__main__":
     for path in sorted(Path(sys.argv[1]).glob("movie-*.png")):
         films.setdefault(re.fullmatch(r"movie-(?:(\w+)-)?\d+", path.stem)[1] or "", []).append(path)
     with ProcessPoolExecutor(6) as pool:
-        # The scenes are smaller, and made of flat shapes that don't need much.
-        jobs = [pool.submit(make, frames, folder / "scenes" / f"{scene.lower()}.webp", 480, 70) if scene else pool.submit(make, frames, folder / "break.webp", 960, 84)
-                for scene, frames in films.items()]
+        jobs = []
+        for scene, frames in films.items():
+            if not scene:
+                jobs.append(pool.submit(make, frames, folder / "break.webp", 960, 84))
+                continue
+            # Four small ones next to each other. They go round and round, so they can begin in the middle: otherwise all four would
+            # start with the same desktop. Flat shapes don't need much quality.
+            jobs.append(pool.submit(make, frames[SECOND_SQUAT:] + frames[:SECOND_SQUAT], folder / "scenes" / f"{scene.lower()}.webp", 480, 70))
         for job in jobs:
             print(job.result())
