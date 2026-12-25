@@ -26,7 +26,7 @@ internal sealed class AppController : IDisposable
     private BreakController? _break;
     private WarningCard? _card;
     private Busy? _reason;
-    private SchedulerState _logged;
+    private (SchedulerState State, Busy? Reason) _logged;
     private int _looks;
 
     public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds, BreakRecordings recordings)
@@ -94,19 +94,22 @@ internal sealed class AppController : IDisposable
         }
         _card?.Update(_scheduler.Left);
         ShowState();
-        if (_scheduler.State == _logged) return;
-        _logged = _scheduler.State;
-        Log.Write(Texts.Status(_logged, _scheduler.Left, _reason?.ToString(), DateTime.Now + _scheduler.PauseLeft, DateTime.Now));
+        var state = (_scheduler.State, WaitsFor);
+        if (state == _logged) return;
+        _logged = state;
+        Log.Write(state.State == SchedulerState.Card ? "A card announces the break" : Status);
     }
+
+    /// <summary>What holds back the break, if anything does.</summary>
+    private Busy? WaitsFor => _scheduler.State == SchedulerState.Waiting ? _reason : null;
+
+    private string Status => Texts.Status(_scheduler.State, _scheduler.Left, _reason?.ToString(), DateTime.Now + _scheduler.PauseLeft, DateTime.Now);
 
     private void ShowState()
     {
         var s = _scheduler;
-        bool paused = s.State == SchedulerState.Paused;
-        var pausedUntil = DateTime.Now + s.PauseLeft;
-        string status = Texts.Status(s.State, s.Left, _reason?.ToString(), pausedUntil, DateTime.Now);
-        _tray.Show(new TrayState(status, s.State == SchedulerState.OnBreak ? 0 : s.Left / s.Interval, paused, s.State != SchedulerState.OnBreak, s.CanPostpone,
-            s.State == SchedulerState.Waiting ? _reason : null));
+        bool onBreak = s.State == SchedulerState.OnBreak;
+        _tray.Show(new TrayState(Status, onBreak ? 0 : s.Left / s.Interval, s.State == SchedulerState.Paused, !onBreak, s.CanPostpone, WaitsFor));
     }
 
     // ---- what the person does ------------------------------------------------------------------------------------
