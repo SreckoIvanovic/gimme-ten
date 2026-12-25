@@ -40,8 +40,9 @@ public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, TiltDown, Stand
 public sealed class BreakSession
 {
     public const double MaxSeconds = 300;
-    /// <summary>A minute for ten squats.</summary>
+    /// <summary>A minute for ten squats: each time three seconds standing and three for the squat.</summary>
     public const double CountdownSecondsPerSquat = 6;
+    private const double PaceStands = 3, PaceIsUpAgain = 5.4;
     private const double SilentCamera = 10;     // no frames at all for this long: something is wrong with it
     private const double OfferAfterLost = 15;   // no face for this long: offer the countdown
     private const double OfferAfterFraming = 30; // or when there is no way to fit in the picture
@@ -63,6 +64,8 @@ public sealed class BreakSession
     public int Target { get; }
     public BreakPhase Phase { get; private set; } = BreakPhase.Starting;
     public BreakOutcome? Outcome { get; private set; }
+    /// <summary>All squats are done, seen or on their honor.</summary>
+    public bool IsFinished => Outcome is BreakOutcome.Completed or BreakOutcome.OnHonor;
     public BreakHint Hint { get; private set; } = BreakHint.StandUp;
     public CameraProblem? Problem { get; private set; }
     public int Count { get; private set; }
@@ -77,6 +80,22 @@ public sealed class BreakSession
 
     /// <summary>How deep the person is, 0 = standing and 1 = low enough.</summary>
     public double Depth => _counter.Drop / _counter.DownAt;
+
+    /// <summary>
+    /// The number on the screen and how deep it is. It does what the person does. During the countdown it is the other way
+    /// around: it squats by itself, and the person follows.
+    /// </summary>
+    public (int Number, double Depth) Shown
+    {
+        get
+        {
+            if (Phase != BreakPhase.Countdown) return (Count, NeedsCamera ? Depth : 0);
+            double gone = (Target - Count) * CountdownSecondsPerSquat - CountdownLeft, into = gone % CountdownSecondsPerSquat;
+            int number = Count + (int)(gone / CountdownSecondsPerSquat) + (into > PaceIsUpAgain ? 1 : 0);
+            double down = Math.Max(0, into - PaceStands) / (CountdownSecondsPerSquat - PaceStands);
+            return (Math.Min(number, Target), 1.15 * (1 - Math.Cos(2 * Math.PI * down)) / 2);
+        }
+    }
     public double? LineY => _counter.LineY;
 
     /// <summary>The camera is needed (it goes off as soon as this is false).</summary>
@@ -169,9 +188,8 @@ public sealed class BreakSession
         Outcome = outcome;
         OffersCountdown = false;
         Hint = BreakHint.None;
-        bool finished = outcome is BreakOutcome.Completed or BreakOutcome.OnHonor;
-        if (finished) Count = Target;
-        (Phase, _doneAt) = (finished ? BreakPhase.Done : BreakPhase.Over, _now);
+        if (IsFinished) Count = Target;
+        (Phase, _doneAt) = (IsFinished ? BreakPhase.Done : BreakPhase.Over, _now);
         Finished?.Invoke(outcome);
     }
 

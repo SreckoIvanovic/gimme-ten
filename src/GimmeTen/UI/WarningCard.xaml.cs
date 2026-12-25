@@ -12,16 +12,19 @@ namespace GimmeTen.UI;
 /// </summary>
 internal partial class WarningCard : Window
 {
-    private readonly int _squats;
+    private const double Hidden = -170; // above its own top edge, where it can't be seen
+
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly Spring _x = new(380) { Target = 0 };
+    private readonly Spring _y = new(Hidden) { Target = 0, Stiffness = 200, Damping = 27 };
     private double _last;
     private bool _leaving, _moving;
 
     public WarningCard(int squats, bool canPostpone)
     {
-        _squats = squats;
+        Look.Update();
         InitializeComponent();
+        Message.Text = Texts.Card(squats);
+        Time.Count = (int)BreakScheduler.CardTime.TotalSeconds;
         if (!canPostpone)
         {
             Later.Visibility = Visibility.Collapsed;
@@ -29,8 +32,8 @@ internal partial class WarningCard : Window
         }
         Now.Click += (_, _) => StartWanted?.Invoke();
         Later.Click += (_, _) => PostponeWanted?.Invoke();
-        if (!Motion.On) _x.Snap();
-        Slide.X = _x.Value;
+        if (!Motion.On) _y.Snap();
+        Slide.Y = _y.Value;
         Update(BreakScheduler.CardTime);
     }
 
@@ -40,15 +43,16 @@ internal partial class WarningCard : Window
     public void Update(TimeSpan left)
     {
         if (_leaving) return;
-        Message.Text = Texts.Card(_squats, Math.Max(1, (int)Math.Ceiling(left.TotalSeconds)));
-        Time.Progress = left / BreakScheduler.CardTime;
+        int seconds = Math.Max(1, (int)Math.Ceiling(left.TotalSeconds));
+        When.Text = Texts.CardTime(seconds);
+        Time.Lit = seconds;
     }
 
     public void Leave()
     {
         if (_leaving) return;
         _leaving = true;
-        _x.Target = 400;
+        _y.Target = Hidden * 1.1;
         if (Motion.On) Move(true);
         else Close();
     }
@@ -92,9 +96,9 @@ internal partial class WarningCard : Window
     {
         double now = _clock.Elapsed.TotalSeconds, dt = Math.Min(now - _last, 1.0 / 30);
         _last = now;
-        if (_x.Settled && !_leaving) { _x.Snap(); Slide.X = _x.Value; Move(false); return; }
-        _x.Step(dt);
-        Slide.X = _x.Value;
-        if (_leaving && _x.Value > 378) Close();
+        if (_y.Settled && !_leaving) { _y.Snap(); Slide.Y = _y.Value; Move(false); return; }
+        _y.Step(dt);
+        Slide.Y = Math.Min(0, _y.Value);
+        if (_leaving && _y.Value < Hidden) Close();
     }
 }

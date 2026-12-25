@@ -11,21 +11,36 @@ internal static class Texts
     /// <summary>"Ten squats"</summary>
     public static string Squats(int count) => $"{(count < Words.Length ? Words[count] : count)} {(count == 1 ? "squat" : "squats")}";
 
-    public static string Card(int squats, int seconds) => $"{Squats(squats)} in {seconds} {(seconds == 1 ? "second" : "seconds")}";
+    public static string Card(int squats) => $"Time for {Squats(squats).ToLowerInvariant()}";
 
+    public static string CardTime(int seconds) => $"The blind comes down in {seconds} {(seconds == 1 ? "second" : "seconds")}";
+
+    /// <summary>What to do now, short enough to be read from two metres.</summary>
     public static string Hint(BreakHint hint) => hint switch
     {
-        BreakHint.StandUp => "Stand up and step back until your head fits the frame",
-        BreakHint.NoFace => "I can't see your face. Step back, tilt the screen or turn on a light",
-        BreakHint.StepBack => "A bit farther back, your squat won't fit",
-        BreakHint.TiltUp => "Tilt the screen up a little, your head won't fit",
-        BreakHint.TiltDown => "Tilt the screen down a little, your squat won't fit",
+        BreakHint.StandUp => "Stand up and step back",
+        BreakHint.NoFace => "Step back or turn on a light",
+        BreakHint.StepBack => "A bit farther back",
+        BreakHint.TiltUp => "Tilt the screen up a little",
+        BreakHint.TiltDown => "Tilt the screen down a little",
         BreakHint.StandStill => "Stand still for a moment",
         BreakHint.Ready => "Ready. Squat!",
         BreakHint.Deeper => "A little deeper",
         BreakHint.LastOne => "Last one",
         _ => "",
     };
+
+    /// <summary>The rest of it, in smaller letters.</summary>
+    public static string Reason(BreakHint hint) => hint switch
+    {
+        BreakHint.StandUp => "The camera has to see your head.",
+        BreakHint.NoFace => "The camera can't see your face. Tilting the screen can help too.",
+        BreakHint.StepBack or BreakHint.TiltDown => "Your squat doesn't fit in the picture yet.",
+        BreakHint.TiltUp => "Your head doesn't fit in the picture yet.",
+        _ => "",
+    };
+
+    public static string ToGo(int squats) => $"{squats} to go";
 
     public static string OnYourHonor(int squats) => $"Do {Squats(squats).ToLowerInvariant()} on your honor";
 
@@ -36,7 +51,10 @@ internal static class Texts
         CameraProblem.Missing => "There is no camera.",
         CameraProblem.Failed => "The camera doesn't respond.",
         _ => "Without the camera this time.",
-    };
+    } + " Squat along with the number.";
+
+    public const string WithoutCamera = "Do them without the camera";
+    public const string CameraSettings = "Open the camera settings";
 
     public const string TryDone = "Done. That's how it works";
 

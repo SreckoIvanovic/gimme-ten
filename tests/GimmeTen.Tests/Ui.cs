@@ -1,0 +1,123 @@
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using GimmeTen.Camera;
+using GimmeTen.UI;
+
+namespace GimmeTen.Tests;
+
+/// <summary>
+/// Draws the app into pictures, without a window and without a camera. Set GIMMETEN_PICTURES to a folder to look at them.
+/// </summary>
+internal static class Ui
+{
+    public static readonly string? Folder = Environment.GetEnvironmentVariable("GIMMETEN_PICTURES");
+
+    private static readonly Lazy<Dispatcher> Thread = new(() =>
+    {
+        var ready = new TaskCompletionSource<Dispatcher>();
+        var thread = new System.Threading.Thread(() =>
+        {
+            // Not the App itself: that one would start working, with an icon next to the clock and everything.
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/GimmeTen;component/UI/Theme.xaml", UriKind.Relative) });
+            Look.Clock = () => new DateTime(2026, 12, 25, 9, 30, 0);
+            ready.SetResult(Dispatcher.CurrentDispatcher);
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return ready.Task.Result;
+    });
+
+    /// <summary>On a thread that can have a user interface.</summary>
+    public static Task Run(Action action) => Thread.Value.InvokeAsync(action).Task;
+
+    /// <summary>Gives it the size it has on a screen like this.</summary>
+    public static void Fit(FrameworkElement element, int width, int height, double scale)
+    {
+        VisualTreeHelper.SetRootDpi(element, new DpiScale(scale, scale));
+        var size = new Size(width / scale, height / scale);
+        element.Measure(size);
+        element.Arrange(new Rect(size));
+        element.UpdateLayout();
+    }
+
+    /// <summary>What a window shows, without the window.</summary>
+    public static FrameworkElement Inside(Window window)
+    {
+        var content = (UIElement)window.Content;
+        window.Content = null;
+        var host = new AdornerDecorator { Width = window.Width, Child = new System.Windows.Controls.Border { Background = window.Background, Child = content }, UseLayoutRounding = window.UseLayoutRounding };
+        foreach (var property in new[] { TextElement.FontFamilyProperty, TextElement.FontStretchProperty, TextElement.FontSizeProperty, TextElement.ForegroundProperty })
+            host.SetValue(property, window.GetValue(property));
+        return host;
+    }
+
+    /// <summary>The pixels as blue, green, red and opacity. Saved as a file too, if somebody wants to see it.</summary>
+    public static byte[] Draw(FrameworkElement element, string name, double scale)
+    {
+        element.UpdateLayout();
+        int width = (int)Math.Round(element.ActualWidth * scale), height = (int)Math.Round(element.ActualHeight * scale);
+        var picture = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        picture.Render(element);
+        if (Folder != null)
+        {
+            Directory.CreateDirectory(Folder);
+            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
+            using var file = File.Create(Path.Combine(Folder, name + ".png"));
+            png.Save(file);
+        }
+        var pixels = new byte[width * height * 4];
+        picture.CopyPixels(pixels, width * 4, 0);
+        return pixels;
+    }
+
+    public static void Save(System.Drawing.Bitmap icon, string name)
+    {
+        if (Folder == null) return;
+        Directory.CreateDirectory(Folder);
+        icon.Save(Path.Combine(Folder, name + ".png"));
+    }
+
+    /// <summary>A stand-in for the camera picture: a drawn person whose head is where the numbers say.</summary>
+    public static CameraPicture Room(HeadSample sample)
+    {
+        int w = sample.FrameWidth, h = sample.FrameHeight;
+        var visual = new DrawingVisual();
+        using (var d = visual.RenderOpen())
+        {
+            Brush Paint(string colour) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour));
+            d.DrawRectangle(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#5E5B55"), (Color)ColorConverter.ConvertFromString("#857E72"), 20), null, new Rect(0, 0, w, h));
+            d.DrawRectangle(Paint("#A8A18E"), null, new Rect(w * 0.70, h * 0.08, w * 0.19, h * 0.58));                         // a window
+            d.DrawRectangle(Paint("#6B665D"), null, new Rect(w * 0.79, h * 0.08, w * 0.008, h * 0.58));
+            d.DrawRectangle(Paint("#4C423A"), null, new Rect(0, h * 0.9, w, h * 0.1));                                         // the floor
+            d.DrawRoundedRectangle(Paint("#6A4A3C"), null, new Rect(w * 0.10, h * 0.74, w * 0.09, h * 0.17), 8, 8);            // a pot
+            foreach (var (x, y, angle) in new[] { (0.115, 0.60, -24.0), (0.145, 0.54, 0.0), (0.175, 0.60, 24.0) })
+            {
+                d.PushTransform(new RotateTransform(angle, w * x, h * 0.74));
+                d.DrawEllipse(Paint("#4B5F4A"), null, new Point(w * x, h * y), w * 0.018, h * 0.16);
+                d.Pop();
+            }
+            if (sample.Face is { } f)
+            {
+                double u = f.Height, x = f.CenterX, y = f.CenterY;
+                d.DrawRoundedRectangle(Paint("#2C3338"), null, new Rect(x - 0.95 * u, y + 3.3 * u, 1.9 * u, 9 * u), 0.3 * u, 0.3 * u);   // trousers
+                d.DrawRoundedRectangle(Paint("#4B6470"), null, new Rect(x - 1.45 * u, y + 0.98 * u, 2.9 * u, 1.7 * u), 0.75 * u, 0.75 * u); // shoulders
+                d.DrawRoundedRectangle(Paint("#B98F74"), null, new Rect(x - 1.42 * u, y + 2.0 * u, 0.44 * u, 2.1 * u), 0.2 * u, 0.2 * u);   // arms
+                d.DrawRoundedRectangle(Paint("#B98F74"), null, new Rect(x + 0.98 * u, y + 2.0 * u, 0.44 * u, 2.1 * u), 0.2 * u, 0.2 * u);
+                d.DrawRoundedRectangle(Paint("#4B6470"), null, new Rect(x - 1.0 * u, y + 1.0 * u, 2.0 * u, 2.7 * u), 0.3 * u, 0.3 * u);     // shirt
+                d.DrawRoundedRectangle(Paint("#B98F74"), null, new Rect(x - 0.24 * u, y + 0.4 * u, 0.48 * u, 0.8 * u), 0.2 * u, 0.2 * u);   // neck
+                d.DrawEllipse(Paint("#352A24"), null, new Point(x, y - 0.22 * u), 0.52 * u, 0.56 * u);                                     // hair
+                d.DrawEllipse(Paint("#CBA287"), null, new Point(x, y + 0.08 * u), 0.44 * u, 0.56 * u);                                     // face
+            }
+        }
+        var picture = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(visual);
+        var pixels = new byte[w * h * 4];
+        picture.CopyPixels(pixels, w * 4, 0);
+        return new CameraPicture(pixels, w, h);
+    }
+}

@@ -5,56 +5,6 @@ namespace GimmeTen.Tests;
 
 public class BreakSessionTests
 {
-    private const int Width = 1280, Height = 720;
-
-    /// <summary>Plays a break: the clock runs 30 times a second and the camera sends what the person does.</summary>
-    private sealed class Stage
-    {
-        public readonly BreakSession Session;
-        public readonly List<BreakHint> Hints = [];
-        public readonly List<int> Counts = [];
-        public readonly List<BreakOutcome> Outcomes = [];
-        public double Now;
-        public double? ReadyAt;
-        /// <summary>How many hints there were when the first squat was counted.</summary>
-        public int HintsBeforeFirst;
-
-        public Stage(int squats = 10)
-        {
-            Session = new BreakSession(squats);
-            Session.Counted += n => { Counts.Add(n); if (n == 1) HintsBeforeFirst = Hints.Count; };
-            Session.Finished += Outcomes.Add;
-            Session.BecameReady += () => ReadyAt = Now;
-        }
-
-        /// <summary>Time passes and the camera sends nothing.</summary>
-        public Stage Wait(double seconds)
-        {
-            for (double end = Now + seconds; Now < end;) Step();
-            return this;
-        }
-
-        public Stage Watch(IEnumerable<HeadFrame> frames)
-        {
-            double start = Now;
-            foreach (var f in frames)
-            {
-                while (Now < start + f.Seconds) Step();
-                Session.See(new HeadSample(Now, f.CenterY is { } y ? new FaceBox(600, y - f.FaceHeight / 2, f.FaceHeight, f.FaceHeight) : null, Width, Height));
-            }
-            return this;
-        }
-
-        public Stage Nobody(double seconds) => Watch(new Person { Missed = 1 }.Moves(seconds, _ => 0));
-
-        private void Step()
-        {
-            Now += 1 / 30.0;
-            Session.Tick(Now);
-            if (Hints.LastOrDefault((BreakHint)(-1)) != Session.Hint) Hints.Add(Session.Hint);
-        }
-    }
-
     // ---- with a camera -------------------------------------------------------------------------------------------
 
     [Fact]
@@ -255,6 +205,35 @@ public class BreakSessionTests
         stage.Wait(2);
         Assert.Equal([BreakOutcome.OnHonor], stage.Outcomes);
         Assert.Equal(10, stage.Session.Count);
+    }
+
+    [Fact]
+    public void Without_a_camera_the_number_shows_the_pace()
+    {
+        var stage = new Stage();
+        stage.Session.UseCountdown();
+        var shown = new List<(int Number, double Depth)>();
+        while (stage.Session.Phase == BreakPhase.Countdown) { stage.Wait(0.01); shown.Add(stage.Session.Shown); }
+
+        Assert.Equal(Enumerable.Range(0, 11), shown.Select(s => s.Number).Distinct());
+        Assert.All(shown.Take(80), s => Assert.Equal(0, s.Depth)); // time to get ready
+        for (int i = 0; i < 10; i++)
+        {
+            var one = shown.Where(s => s.Number == i).ToList();
+            Assert.InRange(one.Max(s => s.Depth), 1.05, 1.2);
+            Assert.InRange(one[^1].Depth, 0, 0.6); // it counts on the way up, like the camera does
+        }
+    }
+
+    [Fact]
+    public void The_rest_on_their_honor_goes_on_from_where_the_camera_stopped()
+    {
+        var stage = new Stage().Watch(new Person { Face = 80 }.Moves(15, Squats(start: 2, count: 4)));
+        stage.Session.CameraFailed(CameraProblem.Failed);
+
+        Assert.Equal((4, 0), stage.Session.Shown);
+        stage.Wait(6.1);
+        Assert.Equal(5, stage.Session.Shown.Number);
     }
 
     [Fact]

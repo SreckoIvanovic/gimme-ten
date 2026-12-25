@@ -41,7 +41,7 @@ internal sealed class BreakController
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly List<CoverWindow> _covers = [];
-    private readonly List<CountView> _counts = [];
+    private readonly List<CountBlind> _blinds = [];     // one on every cover
     private readonly IntPtr _before;
     private BreakView _view = null!;
     private CameraPicture? _picture;
@@ -139,17 +139,19 @@ internal sealed class BreakController
                 view = _view = new BreakView(_session, _plan.DoneToday, _plan.ShowCamera);
                 _view.CountdownWanted += _session.UseCountdown;
                 _view.CameraSettingsWanted += OpenCameraSettings;
+                _blinds.Add(_view.Blind);
             }
             else
             {
-                var count = new CountView();
-                _counts.Add(count);
+                var count = new CountBlind(_session, alone: true);
+                _blinds.Add(count);
                 view = count;
             }
             var b = screen.Bounds;
             // It starts out above its screen. If there is another screen up there, it would slide across that one.
             var above = new System.Drawing.Rectangle(b.X, b.Y - b.Height, b.Width, b.Height);
             bool slides = animations && !screens.Any(s => s.Bounds.IntersectsWith(above));
+            if (slides) _blinds[^1].Hang();
             var cover = new CoverWindow(new Int32Rect(b.X, b.Y, b.Width, b.Height), view, slides);
             _covers.Add(cover);
             cover.ComeDown();
@@ -164,7 +166,7 @@ internal sealed class BreakController
         Log.Write("Screens changed, covering them again");
         var old = _covers.ToArray();
         _covers.Clear();
-        _counts.Clear();
+        _blinds.Clear();
         CoverScreens();
         foreach (var cover in old) cover.CloseNow();
     });
@@ -183,8 +185,12 @@ internal sealed class BreakController
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
         _session.Tick(now);
         if (_session.Hint != _hint) Log.Write($"{now:0.0} s: {_hint = _session.Hint}"); // where people get stuck
-        _view.Refresh(dt, _skip.Progress);
-        foreach (var count in _counts) count.Refresh(_session);
+        _view.Refresh(_skip.Progress);
+        for (int i = 0; i < _blinds.Count; i++)
+        {
+            _blinds[i].IsDown = _covers[i].IsDown;
+            _blinds[i].Refresh(dt);
+        }
 
         if (_session.Phase == BreakPhase.Over) Uncover();
         else if (!_focused && now >= _nextFocus) TakeKeyboard(now);

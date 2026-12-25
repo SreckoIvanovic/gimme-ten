@@ -15,7 +15,6 @@ internal sealed class CoverWindow : Window
     private readonly FrameworkElement _view;
     private readonly bool _slides;
     private readonly Spring _y;
-    private readonly TranslateTransform _bounce = new();
     private IntPtr _hwnd;
     private bool _leaving, _mayClose;
 
@@ -32,8 +31,8 @@ internal sealed class CoverWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false; // taking the keyboard is done with more force, see BreakController
         Topmost = true;
-        Background = (Brush)Application.Current.FindResource("Back");
-        view.RenderTransform = _bounce;
+        Background = Look.Named("Room");
+        IsDown = !slides;
         if (!slides) view.Opacity = 0;
         Content = view;
         // Keys that get here are meant for the app underneath. None of them may press a button.
@@ -42,6 +41,9 @@ internal sealed class CoverWindow : Window
     }
 
     public IntPtr Handle => _hwnd;
+
+    /// <summary>It has reached the bottom of the screen.</summary>
+    public bool IsDown { get; private set; }
 
     /// <summary>It is up again and closed.</summary>
     public bool Gone { get; private set; }
@@ -101,9 +103,9 @@ internal sealed class CoverWindow : Window
     private void Place()
     {
         if (Gone) return;
-        // The blind stops at the bottom edge; only what is on it swings a little further.
-        double y = Math.Min(0, _y.Value);
+        // The rail lands on the bottom edge and stays there, however far the spring still swings.
+        if (_y.Value >= -0.5) IsDown = true;
+        double y = IsDown && !_leaving ? 0 : Math.Min(0, _y.Value);
         NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, _screen.X, _screen.Y + (int)Math.Round(y), _screen.Width, _screen.Height, NativeMethods.SWP_NOACTIVATE);
-        _bounce.Y = _leaving ? 0 : Math.Max(0, _y.Value) / VisualTreeHelper.GetDpi(this).DpiScaleY;
     }
 }

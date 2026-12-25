@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using GimmeTen.Services;
 using Microsoft.Win32;
@@ -10,7 +9,7 @@ namespace GimmeTen.UI;
 /// <param name="Part">How much of the time until the break is left, 1 to 0.</param>
 internal sealed record TrayState(string Status, double Part, bool Paused, bool CanStart, bool CanPostpone);
 
-/// <summary>The icon next to the clock: a ring that empties until the break.</summary>
+/// <summary>The icon next to the clock: a small window whose blind comes down until the break.</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon = new();
@@ -58,13 +57,14 @@ internal sealed class TrayIcon : IDisposable
         if (tip.Length > 127) tip = tip[..127]; // Windows takes no more
         if (_icon.Text != tip) _icon.Text = tip;
 
-        // Sixty steps are all that can be seen at this size, so the icon is redrawn about once a minute.
-        var look = ((int)Math.Ceiling(Math.Clamp(state.Part, 0, 1) * 60), state.Paused, TaskbarIsLight(), SystemInformation.SmallIconSize.Width);
+        // It can only be in as many places as there are pixels, so it is redrawn every few minutes.
+        int size = SystemInformation.SmallIconSize.Width;
+        var look = (Step: (int)Math.Ceiling(Math.Clamp(state.Part, 0, 1) * size), state.Paused, Light: TaskbarIsLight(), Size: size);
         if (look != _drawn)
         {
             _drawn = look;
             var old = _icon.Icon;
-            _icon.Icon = Draw(look.Item1 / 60.0, look.Paused, look.Item3, look.Width);
+            _icon.Icon = Draw((double)look.Step / size, look.Paused, look.Light, size);
             if (old != null) { NativeMethods.DestroyIcon(old.Handle); old.Dispose(); }
         }
         _icon.Visible = true;
@@ -75,26 +75,34 @@ internal sealed class TrayIcon : IDisposable
 
     internal static Bitmap DrawBitmap(double part, bool paused, bool light, int size)
     {
-        var colour = light ? Color.FromArgb(0x1B, 0x1B, 0x1F) : Color.White;
+        // Whole pixels only, everything here is straight.
+        int line = Math.Max(1, size / 16), slat = 2 * line, edge = line, inside = size - 2 * edge - 2 * line;
         var bitmap = new Bitmap(size, size);
         using var g = Graphics.FromImage(bitmap);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        float thick = size * 0.14f, inset = thick / 2 + size * 0.03f;
-        var ring = new RectangleF(inset, inset, size - 2 * inset, size - 2 * inset);
-        using var empty = new Pen(Color.FromArgb(90, colour), thick);
-        using var full = new Pen(colour, thick) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var fill = new SolidBrush(colour);
-        g.DrawEllipse(empty, ring);
+        var colour = light ? Color.FromArgb(0x14, 0x19, 0x1B) : Color.White;
+        using var full = new SolidBrush(colour);
+        using var frame = new SolidBrush(Color.FromArgb(120, colour));
+
+        // The window: a box at the top with the blind rolled up in it, and a thin frame around the rest.
+        int left = edge + line, top = edge + slat, room = size - edge - line - top;
+        g.FillRectangle(full, edge, edge, size - 2 * edge, slat);
+        g.FillRectangle(frame, edge, top, line, room + line);
+        g.FillRectangle(frame, size - edge - line, top, line, room + line);
+        g.FillRectangle(frame, left, top + room, inside, line);
         if (paused)
         {
-            float w = size * 0.11f, h = size * 0.34f, y = (size - h) / 2;
-            g.FillRectangle(fill, size / 2f - w * 1.45f, y, w, h);
-            g.FillRectangle(fill, size / 2f + w * 0.45f, y, w, h);
+            int bar = Math.Max(2, size / 8), high = room - 4 * line, y = top + 2 * line;
+            g.FillRectangle(full, size / 2 - line / 2 - bar - (line + 1) / 2, y, bar, high);
+            g.FillRectangle(full, size - (size / 2 - line / 2 - bar - (line + 1) / 2) - bar, y, bar, high);
             return bitmap;
         }
-        if (part > 0) g.DrawArc(full, ring, -90, (float)(360 * part));
-        float dot = size * 0.26f;
-        g.FillEllipse(fill, (size - dot) / 2, (size - dot) / 2, dot, dot);
+        // Slats from the lowest one up, with a gap after each, so that they come out of the box as they move down.
+        int down = (int)Math.Round((1 - part) * room);
+        for (int y = top + down; y > top; y -= slat + line)
+        {
+            int from = Math.Max(top, y - slat);
+            g.FillRectangle(full, left, from, inside, y - from);
+        }
         return bitmap;
     }
 
@@ -111,11 +119,17 @@ internal sealed class TrayIcon : IDisposable
         _icon.Dispose();
     }
 
+    private static Color Colour(string key)
+    {
+        var c = Look.Colour(key);
+        return Color.FromArgb(c.R, c.G, c.B);
+    }
+
     /// <summary>The menu in the colours of the app.</summary>
     private sealed class DarkRenderer() : ToolStripProfessionalRenderer(new DarkColors())
     {
-        public static readonly Color Text = Color.FromArgb(0xF5, 0xF5, 0xF7);
-        private static readonly Color Dim = Color.FromArgb(0xA1, 0xA1, 0xA6);
+        public static readonly Color Text = Colour("Chalk");
+        private static readonly Color Dim = Colour("Haze");
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
@@ -126,14 +140,14 @@ internal sealed class TrayIcon : IDisposable
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             if (!e.Item.Selected || !e.Item.Enabled) return;
-            using var brush = new SolidBrush(Color.FromArgb(0x2C, 0x2E, 0x38));
+            using var brush = new SolidBrush(Colour("Rail"));
             e.Graphics.FillRectangle(brush, 2, 0, e.Item.Width - 4, e.Item.Height);
         }
     }
 
     private sealed class DarkColors : ProfessionalColorTable
     {
-        private static readonly Color Back = Color.FromArgb(0x17, 0x18, 0x1F), Line = Color.FromArgb(0x33, 0x35, 0x3F);
+        private static readonly Color Back = Colour("Slat"), Line = Colour("Rail");
         public override Color ToolStripDropDownBackground => Back;
         public override Color ImageMarginGradientBegin => Back;
         public override Color ImageMarginGradientMiddle => Back;

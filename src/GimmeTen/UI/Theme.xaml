@@ -1,57 +1,100 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:GimmeTen.UI">
 
-    <!-- The colours of NotchWin, so the two look like they come from the same place. -->
-    <Color x:Key="BackColor">#0C0D12</Color>
-    <SolidColorBrush x:Key="Back" Color="{StaticResource BackColor}"/>
-    <SolidColorBrush x:Key="Surface" Color="#17181F"/>
-    <SolidColorBrush x:Key="SurfaceHover" Color="#22242D"/>
-    <SolidColorBrush x:Key="Fg" Color="#F5F5F7"/>
-    <SolidColorBrush x:Key="Dim" Color="#A1A1A6"/>
-    <SolidColorBrush x:Key="Line" Color="#24FFFFFF"/>
-    <SolidColorBrush x:Key="Accent" Color="#0A84FF"/>
-    <SolidColorBrush x:Key="AccentFill" Color="#0A6CDB"/>
-    <SolidColorBrush x:Key="AccentFillHover" Color="#0A5FC2"/>
-    <SolidColorBrush x:Key="Good" Color="#1ED760"/>
+    <!--
+        Everything is made of the same blind: slats, a rail at the bottom with the buttons on it, and slots that let light
+        through. Only light is bright, and it always means something: a squat, a second, a switch that is on.
+    -->
+    <SolidColorBrush x:Key="Room" Color="#0A1013"/>
+    <SolidColorBrush x:Key="Slat" Color="#1C292E"/>
+    <SolidColorBrush x:Key="Rail" Color="#2A3B41"/>
+    <SolidColorBrush x:Key="Chalk" Color="#EEF3F1"/>
+    <SolidColorBrush x:Key="Haze" Color="#A5B7BB"/>
+    <SolidColorBrush x:Key="Outline" Color="#7C9197"/>
+    <!-- Daylight. Look.cs replaces it with the light of this hour. -->
+    <SolidColorBrush x:Key="Light" Color="#FFE3AE"/>
+    <SolidColorBrush x:Key="OnLight" Color="#14191B"/>
 
-    <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
-    <FontFamily x:Key="Body">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <LinearGradientBrush x:Key="SlatShade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#213137"/>
+        <GradientStop Offset="1" Color="#1A262B"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="RailShade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#37494F"/>
+        <GradientStop Offset="1" Color="#2A3B41"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Edge" Color="#22FFFFFF"/>
+    <SolidColorBrush x:Key="Seam" Color="#90000000"/>
+
+    <!-- Comes with Windows, and was drawn for signs that are read from far away. -->
+    <FontFamily x:Key="Display">Bahnschrift, Segoe UI</FontFamily>
 
     <Style x:Key="FocusRing">
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border BorderBrush="White" BorderThickness="2" CornerRadius="11" Margin="-3"/>
+                    <Border BorderBrush="{StaticResource Chalk}" BorderThickness="2" CornerRadius="24" Margin="-4"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="FocusRow">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border BorderBrush="{StaticResource Chalk}" BorderThickness="2" CornerRadius="4" Margin="3"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- Quiet button; "Primary" is the same with colour. -->
+    <Style x:Key="Small" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource Haze}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,3,0,0"/>
+    </Style>
+
+    <!-- One slat of a window. The window is as dark as the room, so there is a seam between two of them. -->
+    <Style x:Key="Row" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SlatShade}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="24,8"/>
+        <Setter Property="Margin" Value="0,0,0,2"/>
+        <Setter Property="MinHeight" Value="58"/>
+    </Style>
+
+    <Style x:Key="RailBar" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource RailShade}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="24,12"/>
+    </Style>
+
+    <!-- Quiet button; "Primary" is the one that is lit. -->
     <Style x:Key="Quiet" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
-        <Setter Property="Background" Value="#26282F"/>
-        <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="FontFamily" Value="{StaticResource Body}"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Height" Value="36"/>
-        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Padding" Value="18,0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        <Setter Property="Tag" Value="#32353E"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border Background="{TemplateBinding Background}" CornerRadius="9"/>
-                        <Border x:Name="hover" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="9" Opacity="0"/>
+                        <ui:Slot Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}"/>
+                        <ui:Slot x:Name="hover" Fill="White" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"
                                           RecognizesAccessKey="True"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="hover" Property="Opacity" Value="1"/>
+                            <Setter TargetName="hover" Property="Opacity" Value="0.14"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -63,40 +106,48 @@
     </Style>
 
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Quiet}">
-        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Foreground" Value="{StaticResource OnLight}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Background" Value="{StaticResource AccentFill}"/>
-        <Setter Property="Tag" Value="#0A5FC2"/>
+        <Setter Property="Background" Value="{DynamicResource Light}"/>
+        <Setter Property="BorderBrush" Value="{x:Null}"/>
     </Style>
 
-    <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Surface}"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Padding" Value="18,16"/>
-        <Setter Property="Margin" Value="0,0,0,12"/>
-    </Style>
-
+    <!-- A whole row. The slot at its end is open or closed. -->
     <Style x:Key="Switch" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Padding" Value="24,8"/>
+        <Setter Property="Margin" Value="0,0,0,2"/>
+        <Setter Property="MinHeight" Value="58"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRow}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Grid Background="Transparent">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Border x:Name="track" Grid.Column="1" Width="44" Height="26" CornerRadius="13" Background="#5A5C66" VerticalAlignment="Center">
-                            <Ellipse x:Name="knob" Width="20" Height="20" Fill="White" HorizontalAlignment="Left" Margin="3,0"/>
-                        </Border>
-                    </Grid>
+                    <Border Background="{StaticResource SlatShade}" BorderBrush="{StaticResource Edge}" BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Border x:Name="hover" Background="White" Opacity="0"/>
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                <TextBlock x:Name="state" Grid.Column="1" Text="Off" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <ui:Slot x:Name="slot" Grid.Column="2" Width="48" Height="16" VerticalAlignment="Center"
+                                         Fill="{StaticResource Room}" Stroke="{StaticResource Outline}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="hover" Property="Opacity" Value="0.05"/>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="track" Property="Background" Value="#30A14E"/>
-                            <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="slot" Property="Fill" Value="{DynamicResource Light}"/>
+                            <Setter TargetName="slot" Property="Stroke" Value="{x:Null}"/>
+                            <Setter TargetName="state" Property="Text" Value="On"/>
+                            <Setter TargetName="state" Property="Foreground" Value="{StaticResource Chalk}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -109,23 +160,26 @@
 
     <!-- One of a few values, side by side. -->
     <Style x:Key="Choice" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Width" Value="54"/>
+        <Setter Property="FontSize" Value="16"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="back" Background="Transparent" CornerRadius="8">
+                    <Grid>
+                        <ui:Slot x:Name="back" Fill="Transparent"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="back" Property="Background" Value="{StaticResource SurfaceHover}"/>
+                            <Setter TargetName="back" Property="Fill" Value="{StaticResource Rail}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="back" Property="Background" Value="{StaticResource AccentFill}"/>
-                            <Setter Property="Foreground" Value="White"/>
+                            <Setter TargetName="back" Property="Fill" Value="{DynamicResource Light}"/>
+                            <Setter Property="Foreground" Value="{StaticResource OnLight}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -135,17 +189,17 @@
     </Style>
 
     <Style x:Key="PickerItem" TargetType="ComboBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="back" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="back" Background="Transparent" Padding="{TemplateBinding Padding}">
                         <ContentPresenter/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="back" Property="Background" Value="#32353E"/>
+                            <Setter TargetName="back" Property="Background" Value="#3A4F57"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -154,10 +208,10 @@
     </Style>
 
     <Style x:Key="Picker" TargetType="ComboBox">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
-        <Setter Property="Height" Value="36"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="Height" Value="34"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRow}"/>
         <Setter Property="ItemContainerStyle" Value="{StaticResource PickerItem}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -166,13 +220,13 @@
                         <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="back" Background="#26282F" CornerRadius="9">
-                                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="11" Foreground="{StaticResource Dim}"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <Border x:Name="back" Background="{StaticResource Slat}" BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="4">
+                                        <Path Data="M0,0 L4.5,4.5 9,0" Stroke="{StaticResource Haze}" StrokeThickness="1.6" HorizontalAlignment="Right"
+                                              VerticalAlignment="Center" Margin="0,0,12,0"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="back" Property="Background" Value="#32353E"/>
+                                            <Setter TargetName="back" Property="Background" Value="{StaticResource Rail}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -180,7 +234,7 @@
                         </ToggleButton>
                         <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,34,0"/>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-                            <Border Background="#26282F" BorderBrush="#3A3D47" BorderThickness="1" CornerRadius="9" Padding="4" Margin="0,4,0,0"
+                            <Border Background="{StaticResource Rail}" BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="4" Padding="0,4" Margin="0,4,0,0"
                                     MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -194,21 +248,21 @@
     </Style>
 
     <Style x:Key="Field" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{StaticResource Fg}"/>
-        <Setter Property="CaretBrush" Value="{StaticResource Fg}"/>
-        <Setter Property="Background" Value="{StaticResource Back}"/>
-        <Setter Property="BorderBrush" Value="#8E8E93"/>
+        <Setter Property="Foreground" Value="{StaticResource Chalk}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource Chalk}"/>
+        <Setter Property="Background" Value="{StaticResource Room}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Outline}"/>
         <Setter Property="Height" Value="36"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="9" Padding="8,0">
+                            BorderThickness="1" CornerRadius="4" Padding="8,0">
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource Chalk}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

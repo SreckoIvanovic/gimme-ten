@@ -95,10 +95,10 @@ public class TextsTests
     private static readonly DateTime Now = new(2026, 12, 24, 21, 0, 0);
 
     [Theory]
-    [InlineData(10, 30, "Ten squats in 30 seconds")]
-    [InlineData(1, 1, "One squat in 1 second")]
-    [InlineData(33, 2, "33 squats in 2 seconds")]
-    public void The_card(int squats, int seconds, string text) => Assert.Equal(text, Texts.Card(squats, seconds));
+    [InlineData(10, 30, "Time for ten squats", "The blind comes down in 30 seconds")]
+    [InlineData(1, 1, "Time for one squat", "The blind comes down in 1 second")]
+    [InlineData(33, 2, "Time for 33 squats", "The blind comes down in 2 seconds")]
+    public void The_card(int squats, int seconds, string what, string when) => Assert.Equal((what, when), (Texts.Card(squats), Texts.CardTime(seconds)));
 
     [Fact]
     public void The_menu()
@@ -119,7 +119,8 @@ public class TextsTests
     {
         var all = Enum.GetValues<BreakHint>().Where(h => h != BreakHint.None).Select(Texts.Hint)
             .Concat(Enum.GetValues<CameraProblem>().Select(p => Texts.Why(p)))
-            .Concat([Texts.Done(1), Texts.Done(3), Texts.TryDone, Texts.OnYourHonor(10), Texts.Today(new DayStats()), Texts.Today(new DayStats { Breaks = 2, Squats = 20 })]);
+            .Concat(Enum.GetValues<BreakHint>().Select(Texts.Reason).Where(t => t.Length > 0))
+            .Concat([Texts.Done(1), Texts.Done(3), Texts.TryDone, Texts.OnYourHonor(10), Texts.ToGo(6), Texts.WithoutCamera, Texts.CameraSettings, Texts.Today(new DayStats()), Texts.Today(new DayStats { Breaks = 2, Squats = 20 })]);
 
         Assert.All(all, t =>
         {

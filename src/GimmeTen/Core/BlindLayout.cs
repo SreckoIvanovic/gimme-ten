@@ -1,0 +1,52 @@
+namespace GimmeTen;
+
+/// <summary>
+/// Where things go on the cover of a screen, fitted to whole slats and slots. The number stands on the rail, the picture
+/// hangs next to it at the same height, and the words are below the picture. On upright screens all three are on top of
+/// each other.
+/// </summary>
+/// <param name="Scale">Pixels for one unit of the drawing.</param>
+/// <param name="NumberMiddle">In slots from the left.</param>
+/// <param name="NumberHigh">In slats.</param>
+/// <param name="NumberWide">In slots, at most.</param>
+public sealed record BlindLayout(BlindGrid Grid, double Scale, Cells Picture, double NumberMiddle, double NumberHigh, double NumberWide)
+{
+    // Drawn for a screen of 1600 x 900, and for one of 900 x 1600.
+    private const double Long = 1600, Short = 900, Rail = 78, Pitch = 28, Gap = 32, Margin = 64;
+    private const int PictureColumns = 23, MostSlats = 30, SlatsForWords = 11;
+
+    private bool Upright => Grid.Height > Grid.Width;
+
+    /// <summary>The top left corner of the words and the room they have, in pixels.</summary>
+    public (int X, int Y, int Width, int Height) Words
+    {
+        get
+        {
+            int top = Grid.Top + (Picture.Row + Picture.Rows) * Grid.Pitch + (int)(1.3 * Grid.Pitch); // one row of slots lights up around the picture
+            int end = Upright ? Grid.Floor - (int)(NumberHigh * Grid.Pitch) : Grid.Floor;
+            return (Grid.Left + Picture.Column * Grid.Gap, top, Picture.Columns * Grid.Gap, end - top);
+        }
+    }
+
+    public static BlindLayout For(int width, int height)
+    {
+        bool upright = height > width;
+        double scale = upright ? Math.Min(width / Short, height / Long) : Math.Min(width / Long, height / Short);
+        int pitch = Math.Max(5, (int)Math.Round(Pitch * scale)), gap = Math.Max(5, (int)Math.Round(Gap * scale));
+        var grid = new BlindGrid(width, height, pitch, gap, height - (int)Math.Round(Rail * scale));
+
+        // Wider screens keep everything together in the middle.
+        double beside = (width - (upright ? Short : Long) * scale) / 2;
+        int left = (int)Math.Round((beside + Margin * scale - grid.Left) / gap), whole = grid.Floor / pitch;
+        int columns = upright ? grid.Columns - 2 * left : PictureColumns, rows = (int)Math.Round(columns * gap * 9.0 / 16 / pitch);
+        if (upright)
+            return new(grid, scale, new Cells(grid.Rows - whole + 2, left, rows, columns), grid.Columns / 2.0, Math.Min(MostSlats, whole - 3 - rows - SlatsForWords), columns);
+
+        int high = Math.Min(MostSlats, whole - 2);
+        double from = left + columns + 2.5, to = grid.Columns - left;
+        return new(grid, scale, new Cells(grid.Rows - high, left, rows, columns), (from + to) / 2, high, to - from);
+    }
+
+    /// <summary>For the other screens: only the number, in the middle.</summary>
+    public BlindLayout Alone => this with { NumberMiddle = Grid.Columns / 2.0 };
+}

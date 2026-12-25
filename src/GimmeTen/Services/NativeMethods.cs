@@ -121,4 +121,12 @@ internal static class NativeMethods
     [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
     /// <summary>Nobody touches the mouse while squatting, but the screen has to stay on.</summary>
     public static void KeepScreenOn(bool on) => SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
+
+    [DllImport("psapi.dll")] private static extern bool EmptyWorkingSet(IntPtr process);
+    /// <summary>A break draws on whole screens, which takes far more memory than waiting for the next one. Until then others can have it.</summary>
+    public static void GiveMemoryBack()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        EmptyWorkingSet(new IntPtr(-1)); // this process
+    }
 }

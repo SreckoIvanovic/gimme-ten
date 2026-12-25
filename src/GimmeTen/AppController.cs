@@ -48,8 +48,6 @@ internal sealed class AppController : IDisposable
         _tray.QuitWanted += () => Application.Current.Shutdown();
     }
 
-    public event Action? BreakOver;
-
     public bool OnBreak => _break != null;
     public TrayIcon Tray => _tray;
 
@@ -141,8 +139,8 @@ internal sealed class AppController : IDisposable
         bool real = _options.NoCamera == null;
         var plan = new BreakPlan(squats, count ? today : null, settings.ShowCamera && real,
             () => HeadSources.Create(_options.NoCamera, settings.Camera, settings.LastGoodCamera));
-        _break = new BreakController(plan, _sounds);
-        _break.Ended += result =>
+        var run = _break = new BreakController(plan, _sounds);
+        run.Ended += async result =>
         {
             _break = null;
             if (count) _stats.Record(result.Outcome, result.Squats, DateTime.Now);
@@ -150,9 +148,10 @@ internal sealed class AppController : IDisposable
                 _settings.Change(s => s.LastGoodCamera = result.Camera);
             _scheduler.BreakEnded();
             ShowState();
-            BreakOver?.Invoke();
+            await run.CameraOff;
+            if (_break == null) NativeMethods.GiveMemoryBack();
         };
-        _break.Start();
+        run.Start();
         ShowState();
     }
 

@@ -60,7 +60,7 @@ internal partial class CameraCheckWindow : Window
     {
         int row = Numbers.RowDefinitions.Count;
         Numbers.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
-        var label = new TextBlock { Text = name, Foreground = (System.Windows.Media.Brush)FindResource("Dim") };
+        var label = new TextBlock { Text = name, Foreground = (System.Windows.Media.Brush)FindResource("Haze") };
         var value = new TextBlock { Text = "-" };
         System.Windows.Documents.Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
         Grid.SetRow(label, row);
