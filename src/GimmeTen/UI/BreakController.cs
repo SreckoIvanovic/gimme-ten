@@ -14,6 +14,8 @@ internal sealed record BreakPlan(int Squats, int? DoneToday, bool ShowCamera, Fu
     public double MaxSeconds { get; init; } = BreakSession.MaxSeconds;
     /// <summary>For trying out the watchdog: stop responding after a few seconds.</summary>
     public bool Hang { get; init; }
+    /// <summary>For trying out what happens when something goes wrong: after a few seconds, every frame does.</summary>
+    public bool Fail { get; init; }
 }
 
 /// <param name="Camera">Id of the camera that saw it, empty without one.</param>
@@ -27,6 +29,7 @@ internal sealed class BreakController
 {
     private const double HangSeconds = 10;
     private const double StopsTyping = 3; // seconds, plenty for anyone to notice the cover
+    private const double Pretends = 5;    // seconds until Hang and Fail begin
 
     private static readonly Watchdog Dog = new(HangSeconds, BreakSession.MaxSeconds + 30, reason =>
     {
@@ -36,6 +39,7 @@ internal sealed class BreakController
 
     private readonly BreakPlan _plan;
     private readonly Sounds _sounds;
+    private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly BreakSession _session;
     private readonly IHeadSource _camera;
     private readonly HoldToSkip _skip = new();
@@ -75,6 +79,7 @@ internal sealed class BreakController
     public void Start()
     {
         Log.Write($"Break: {_plan.Squats} squats");
+        _ui.UnhandledException += OnError;
         Dog.Arm();
         NativeMethods.KeepScreenOn(true);
         CoverScreens();
@@ -95,18 +100,25 @@ internal sealed class BreakController
         Finish();
     }
 
+    /// <summary>Something went wrong, here or anywhere else in the app. Nobody has to sit in front of a covered screen because of that.</summary>
+    private void OnError(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        Log.Write("The break can't go on: " + e.Exception.Message);
+        Interrupt();
+    }
+
     // ---- camera --------------------------------------------------------------------------------------------------
 
     private async Task StartCameraAsync()
     {
-        var ui = Dispatcher.CurrentDispatcher;
-        _camera.Sampled += s => ui.BeginInvoke(() => { _session.See(s); if (_session.NeedsCamera) _view.Show(s); });
-        _camera.Failed += p => ui.BeginInvoke(() => _session.CameraFailed(p));
+        _camera.Sampled += s => _ui.BeginInvoke(() => { _session.See(s); if (_session.NeedsCamera) _view.Show(s); });
+        _camera.Failed += p => _ui.BeginInvoke(() => _session.CameraFailed(p));
         _camera.PictureReady += p =>
         {
             // Pictures that come while the last one still waits for the screen are skipped.
             if (Interlocked.Exchange(ref _picture, p) == null)
-                ui.BeginInvoke(DispatcherPriority.Render, () => { if (Interlocked.Exchange(ref _picture, null) is { } last) _view.Show(last); });
+                _ui.BeginInvoke(DispatcherPriority.Render, () => { if (Interlocked.Exchange(ref _picture, null) is { } last) _view.Show(last); });
         };
         try { await _camera.StartAsync(); }
         catch (CameraException ex) { _session.CameraFailed(ex.Problem); }
@@ -158,7 +170,7 @@ internal sealed class BreakController
     }
 
     /// <summary>A screen was plugged in, taken away or changed its size in the middle of a break.</summary>
-    private void OnScreensChanged(object? sender, EventArgs e) => _covers[0].Dispatcher.BeginInvoke(() =>
+    private void OnScreensChanged(object? sender, EventArgs e) => _ui.BeginInvoke(() =>
     {
         if (_ended || _session.Phase == BreakPhase.Over) return;
         Log.Write("Screens changed, covering them again");
@@ -178,10 +190,12 @@ internal sealed class BreakController
         if (dt < 0.001) return;
         _last = now;
         Dog.Beat();
-        if (_plan.Hang && now > 5) Thread.Sleep(Timeout.Infinite);
+        if (_plan.Hang && now > Pretends) Thread.Sleep(Timeout.Infinite);
+        if (_plan.Fail && now > Pretends) throw new InvalidOperationException("pretending that something is wrong");
 
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
         _session.Tick(now);
+        if (!_session.NeedsCamera) ReleaseCamera(); // also when the rest of the squats is on their honor
         if (_session.Hint != _hint) Log.Write($"{now:0.0} s: {_hint = _session.Hint}"); // where people get stuck
         _view.Refresh(_skip.Progress, dt);
         foreach (var scene in _others) scene.Refresh(dt);
@@ -238,6 +252,7 @@ internal sealed class BreakController
     {
         if (_ended) return;
         _ended = true;
+        _ui.UnhandledException -= OnError;
         CompositionTarget.Rendering -= OnRendering;
         _timer.Stop();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreensChanged;

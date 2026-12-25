@@ -102,7 +102,8 @@ stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats pe
 - **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/Microphone.cs)) or the camera
   ([sensor activity](src/GimmeTen/Services/CameraWatch.cs)) at the moment. It opens neither of them for that.
 - **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
-- **If it hangs:** a watchdog on its own thread closes the app after ten seconds, and the cover with it. No break takes longer than five minutes.
+- **If something goes wrong:** the break ends at once, and the cover goes away. If the app hangs, a watchdog on its own thread closes it after
+  ten seconds, and the cover with it. No break takes longer than five minutes.
 
 ## Build from source
 
@@ -132,7 +133,8 @@ dotnet test
 ```
 
 They also draw every state of a break on screens from 800x600 to 4K, all themes, contrast themes and larger text. To look at the pictures,
-set `GIMMETEN_PICTURES` to a folder first.
+set `GIMMETEN_PICTURES` to a folder first. A few of them run whole breaks in the app itself, on a desktop that Windows doesn't show, so
+your screen stays free.
 
 ## Still missing
 

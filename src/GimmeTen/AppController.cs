@@ -69,6 +69,7 @@ internal sealed class AppController : IDisposable
 
     private void Look()
     {
+        if (_break == null && _scheduler.State == SchedulerState.OnBreak) _scheduler.BreakEnded(); // it couldn't even begin
         bool wait = _settings.Current.WaitWhileBusy;
         if (_looks++ % LooksBetweenBusy == 0 && _break == null && wait) _busy.Look();
         _reason = wait ? _busy.Reason : null;
@@ -148,10 +149,10 @@ internal sealed class AppController : IDisposable
         run.Ended += async result =>
         {
             _break = null;
+            _scheduler.BreakEnded();
             if (count) _stats.Record(result.Outcome, result.Squats, DateTime.Now);
             if (result.Outcome == BreakOutcome.Completed && result.Camera.Length > 0 && result.Camera != _settings.Current.LastGoodCamera)
                 _settings.Change(s => s.LastGoodCamera = result.Camera);
-            _scheduler.BreakEnded();
             ShowState();
             await run.CameraOff;
             if (_break == null) NativeMethods.GiveMemoryBack();

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Threading;
 using GimmeTen.Camera;
@@ -38,6 +39,8 @@ public partial class App : Application
         Log.Start(folder);
         Log.Write($"Started (pid {Environment.ProcessId}){string.Concat(e.Args.Select(a => " " + a))}");
         DispatcherUnhandledException += (_, ex) => { Log.Write("UI error: " + ex.Exception); ex.Handled = true; };
+        // The icon next to the clock is from Windows Forms, which shows a window of its own when something goes wrong in there.
+        System.Windows.Forms.Application.ThreadException += (_, ex) => Dispatcher.BeginInvoke(() => ExceptionDispatchInfo.Throw(ex.Exception));
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Write("Fatal: " + ex.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Write("Task error: " + ex.Exception); ex.SetObserved(); };
 
@@ -123,6 +126,7 @@ public partial class App : Application
         {
             MaxSeconds = DemoSeconds,
             Hang = _options.Hang,
+            Fail = _options.Fail,
         };
         var delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         delay.Tick += (_, _) =>
