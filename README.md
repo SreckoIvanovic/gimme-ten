@@ -95,7 +95,10 @@ exactly what the counter saw, so it helps a lot in an [issue](https://github.com
 ## How it works
 
 - **WPF on .NET 10**, without any NuGet packages in the app.
-- **Finding the head:** `Windows.Media.FaceAnalysis.FaceDetector`, which is part of Windows, looks at up to 15 pictures a second.
+- **Finding the head:** `Windows.Media.FaceAnalysis.FaceDetector`, which is part of Windows, looks at up to 15 pictures a second. A head that
+  moves fast in little light is only a smear, and one far away is too small for it. So when there is no face, the
+  [finder](src/GimmeTen/Camera/FaceFinder.cs) looks a second time: from closer up, where the head was, with some of the smear taken back.
+  [Tests](tests/GimmeTen.Tests/SquatPictureTests.cs) make a portrait squat in a made-up dark room and count along.
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
   still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. When the face
   gets bigger or smaller, you have moved, and it starts over from there.
@@ -158,6 +161,7 @@ colours in the middle of a break. Most of the [scripts](tools) for that take ove
 
 - **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
   three out of three by day.
+- **Dark rooms.** The second look for a smeared head was tuned with a photo in made-up light, not yet with a camera in a dark room.
 - **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other eleven were measured, and
   tried with recorded squats.
 - **Several screens.** The cover is made for them, also with different scaling. So far it was only tried on one that was cut in two.

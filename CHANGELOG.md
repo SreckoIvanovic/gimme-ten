@@ -11,6 +11,7 @@ The first version.
 - Pauses a video while the screen is covered, and lets it go on afterwards.
 - Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light.
 - Follows the one who does the squats when somebody else is in the room too.
+- Looks a second time when a head moves too fast for the light in the room, or is far away from the camera.
 - Works without a camera too. The number squats ahead of you, on your honor.
 - Lets you out at any time: hold `Esc` for three seconds.
 - Comes in twelve themes: eight kinds of blinds, a lift, the sun at the sea, a balloon, and a train that goes under low bridges. You choose

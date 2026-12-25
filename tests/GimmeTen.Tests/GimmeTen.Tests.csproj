@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Recordings\*.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Recordings\*.csv;Pictures\*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
     <Using Include="System.IO" />
     <ProjectReference Include="..\..\src\GimmeTen\GimmeTen.csproj" />

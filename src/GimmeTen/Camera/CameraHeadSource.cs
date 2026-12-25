@@ -30,11 +30,10 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
     private volatile bool _stopping;
     private MediaCapture? _capture;
     private MediaFrameReader? _reader;
-    private FaceDetector? _detector;
+    private FaceFinder? _finder;
     private byte[] _gray = [];
     private int _picture, _detecting;
     private readonly Pace _pace = new(1 / 15.0);
-    private readonly FacePicker _picker = new();
 
     public event Action<HeadSample>? Sampled;
     public event Action<CameraPicture>? PictureReady;
@@ -69,7 +68,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
     private async Task OpenFirstWorkingAsync()
     {
         if (!FaceDetector.IsSupported) throw new CameraException(CameraProblem.Failed, "this Windows has no face detector");
-        _detector = await FaceDetector.CreateAsync();
+        _finder = new FaceFinder(await FaceDetector.CreateAsync());
 
         var cameras = await FindAsync(preferred);
         if (cameras.Count == 0) throw new CameraException(CameraProblem.Missing, "no camera found");
@@ -150,6 +149,8 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
             capture.Failed -= OnCaptureFailed;
             capture.Dispose();
             Log.Write("Camera off");
+            if (_finder?.Looks is { All: > 0 } looks)
+                Log.Write($"Looked for a face {looks.All} times: there {looks.Found} times, {looks.Second} of them only at a second look");
         }
     }
 
@@ -249,9 +250,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
     {
         try
         {
-            using var picture = SoftwareBitmap.CreateCopyFromBuffer(_gray.AsBuffer(), BitmapPixelFormat.Gray8, width, height);
-            var faces = await _detector!.DetectFacesAsync(picture);
-            var face = _picker.Pick([.. faces.Select(f => new FaceBox(f.FaceBox.X, f.FaceBox.Y, f.FaceBox.Width, f.FaceBox.Height))], seconds, width);
+            var face = await _finder!.FindAsync(_gray, width, height, seconds);
             if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height));
         }
         catch (Exception ex) { Log.Write("Face detection: " + ex.Message); }
