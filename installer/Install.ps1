@@ -7,6 +7,14 @@ $exe     = Join-Path $dest 'GimmeTen.exe'
 $startMenuLnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Gimme Ten.lnk'
 $uninstKey    = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GimmeTen'
 
+$sdks = if (Get-Command dotnet -ErrorAction SilentlyContinue) { & dotnet --list-sdks }
+if (-not ($sdks | Where-Object { $_ -match '^(\d+)\.' -and [int]$Matches[1] -ge 10 })) {
+    Write-Host 'Gimme Ten is built on this computer, and that takes the .NET 10 SDK:' -ForegroundColor Yellow
+    Write-Host 'https://dotnet.microsoft.com/download' -ForegroundColor Yellow
+    Write-Host 'Install it and start this again.' -ForegroundColor Yellow
+    exit 1
+}
+
 Write-Host "Building Gimme Ten..." -ForegroundColor Cyan
 & dotnet publish (Join-Path $root 'src\GimmeTen\GimmeTen.csproj') -c Release -r win-x64 -o $publish --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
