@@ -58,6 +58,11 @@ jobs:
       - name: Turn on a contrast theme and larger text in Windows
         if: matrix.look == 'with a contrast theme and larger text'
         run: ./tools/easier-to-see.ps1
+      - name: Turn on animations, which a server doesn't have but everybody else does
+        if: matrix.look != 'with a contrast theme and larger text'
+        run: |
+          Add-Type -Namespace Native -Name Look -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(int action, int value, IntPtr on, int flags);'
+          if (-not [Native.Look]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0)) { throw 'Windows refused.' } # SPI_SETCLIENTAREAANIMATION
       - name: Three recorded squats without a camera, then the windows
         run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.theme || 'Shutter' }} -Pictures pictures
       - name: Keep pictures of the screen

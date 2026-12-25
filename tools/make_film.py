@@ -1,21 +1,34 @@
-"""Makes the film in the README, docs/screenshots/break.webp, out of the frames that a test draws.
+"""Makes the films in the README out of the frames that a test draws: docs/screenshots/break.webp and scenes/*.webp next to it.
 
     $env:GIMMETEN_PICTURES = "$env:TEMP\\film"; dotnet test -c Release --filter A_whole_break
-    python tools/make_film.py "$env:TEMP\\film"        (needs Pillow)
+    python tools/make_film.py "$env:TEMP\\film"        (needs Pillow; another folder for the films may follow)
 """
+import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from PIL import Image
 
 PER_SECOND = 25  # as in FilmTests.cs
-WIDTH = 960
 
-out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / "docs" / "screenshots" / "break.webp"
-width = int(sys.argv[3]) if len(sys.argv) > 3 else WIDTH
-frames = []
-for path in sorted(Path(sys.argv[1]).glob("movie-*.png")):
-    picture = Image.open(path).convert("RGB")
-    frames.append(picture.resize((width, round(picture.height * width / picture.width)), Image.LANCZOS))
-frames[0].save(out, save_all=True, append_images=frames[1:], duration=1000 // PER_SECOND, loop=0, quality=84, method=4)
-print(f"{out}: {len(frames)} frames, {out.stat().st_size / 1e6:.1f} MB")
+
+def make(frames: list[Path], out: Path, width: int) -> str:
+    pictures = []
+    for frame in frames:
+        picture = Image.open(frame).convert("RGB")
+        pictures.append(picture.resize((width, round(picture.height * width / picture.width)), Image.LANCZOS))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // PER_SECOND, loop=0, quality=84, method=4)
+    return f"{out}: {len(pictures)} frames, {out.stat().st_size / 1e6:.1f} MB"
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / "docs" / "screenshots"
+    films: dict[str, list[Path]] = {}
+    for path in sorted(Path(sys.argv[1]).glob("movie-*.png")):
+        films.setdefault(re.fullmatch(r"movie-(?:(\w+)-)?\d+", path.stem)[1] or "", []).append(path)
+    with ProcessPoolExecutor(6) as pool:
+        jobs = [pool.submit(make, frames, folder / (f"scenes/{scene.lower()}.webp" if scene else "break.webp"), 480 if scene else 960) for scene, frames in films.items()]
+        for job in jobs:
+            print(job.result())
