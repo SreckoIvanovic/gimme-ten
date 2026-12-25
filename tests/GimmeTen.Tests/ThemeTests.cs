@@ -30,9 +30,10 @@ public class ThemeTests : TempFolder
     /// <summary>4.5 to 1 is what the web guidelines ask for letters, 3 to 1 for everything else that has to be seen.</summary>
     [Theory]
     [MemberData(nameof(Names))]
-    public Task Colours_can_be_told_from_what_is_behind_them(string name) => Ui.Run(() =>
+    public Task Colours_can_be_told_from_what_is_behind_them(string name) => Ui.Run(() => HasContrast(Themes.Named(name)));
+
+    internal static void HasContrast(Theme theme)
     {
-        var theme = Themes.Named(name);
         var brushes = Look.Brushes(theme);
         Rgb[] Of(string key) => brushes[key] is GradientBrush shade ? [.. shade.GradientStops.Select(s => Look.Of(s.Color))] : [Look.Of(((SolidColorBrush)brushes[key]).Color)];
         void Check(string front, Rgb colour, double atLeast, params string[] behind) => Assert.All(behind.SelectMany(Of), b =>
@@ -48,7 +49,7 @@ public class ThemeTests : TempFolder
             Check("Light", light.Middle, 3, slats);
             Assert.True(DaylightTests.Contrast(theme.OnLight, light.Middle) >= 4.5, $"Letters on {light.Middle}: {DaylightTests.Contrast(theme.OnLight, light.Middle):0.0}");
         }
-    });
+    }
 
     /// <summary>From two metres, or without glasses, the slots and the slats around them become one colour. The number has to stand out even then.</summary>
     [Theory]

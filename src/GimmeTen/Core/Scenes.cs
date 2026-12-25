@@ -22,8 +22,19 @@ public static class Scenes
 {
     public static readonly Scene Blind = new("Blind", "A blind, and the number is the light behind it") { Begins = "The blind comes down", Follow = "Squat along with the number." };
 
+    /// <summary>Graphite, and the lamps above the doors.</summary>
+    public static readonly Scene Lift = new("Lift", "A lift, one floor up for every squat")
+    {
+        Begins = "The doors close", Follow = "Squat along with the lift.",
+        Theme = new("Lift", "Graphite and the lamps of a lift", Weave.Slots, new Sky(new Daylight(0xFFD873, 0xF2B632)))
+        {
+            Slat = 0x20292F, SlatShade = (0x273138, 0x1D262B), Rail = 0x2C373E, RailHigh = 0x3D4A52, Room = 0x0F1417, Empty = 0x46525A,
+            Chalk = 0xF7F3E8, Haze = 0xB9BDB8, Outline = 0x8F999C, OnLight = 0x1D1605, Picked = 0x42505A,
+        },
+    };
+
     /// <summary>In the order in which they are offered.</summary>
-    public static IReadOnlyList<Scene> All { get; } = [Blind];
+    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift];
 
     /// <summary>The usual one for a name that nobody knows: it was mistyped in the settings file, or comes from a newer version.</summary>
     public static Scene Named(string name) => All.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Blind;

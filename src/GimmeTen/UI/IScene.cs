@@ -24,9 +24,6 @@ internal interface IScene
     /// <summary>It comes and goes inside of its window, and around it the rest of the screen can be seen. Otherwise the window slides.</summary>
     bool MovesItself { get; }
 
-    /// <summary>It covers everything. If the window slides, that is where this is known.</summary>
-    bool IsIn { get; set; }
-
     /// <summary>After <see cref="Leave"/>: there is nothing left of it.</summary>
     bool IsGone { get; }
 
@@ -38,6 +35,10 @@ internal interface IScene
 
     /// <summary>It is about to come. Without this it is there from the beginning.</summary>
     void Enter();
+
+    /// <summary>The window has slid all the way in. Who moves without it knows that already.</summary>
+    void Land();
+
     void Leave();
 
     /// <summary>Moves everything on, once per frame.</summary>
@@ -48,5 +49,9 @@ internal static class SceneViews
 {
     /// <summary>The scene in use.</summary>
     /// <param name="alone">There is nothing else on this screen, so everything is in the middle.</param>
-    public static IScene New(BreakSession session, bool alone) => new CountBlind(session, alone);
+    public static IScene New(BreakSession session, bool alone) => New(Look.Scene, () => Moment.Of(session), alone) ?? (IScene)new CountBlind(session, alone);
+
+    /// <summary>Null for the blind.</summary>
+    public static SceneView? New(Scene scene, Func<Moment?> ask, bool alone) =>
+        scene == Scenes.Lift ? new LiftScene(ask, alone) : null;
 }

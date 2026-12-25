@@ -84,7 +84,7 @@ internal partial class BreakView : UserControl
         }
         string last = _doneToday is { } today ? Texts.Done(today + 1) : Texts.TryDone;
         bool onRail = Scene.Places is { EndsOnRail: true };
-        (Hint.Text, Reason.Text) = finished ? (last, "") : (hint, reason);
+        (Hint.Text, Reason.Text) = finished ? Texts.InTwo(last) : (hint, reason);
         string? action = _session.OffersCountdown ? Texts.WithoutCamera
             : countdown && _session.Problem == CameraProblem.Denied ? Texts.CameraSettings : null;
         if (action != null) Action.Content = action;
@@ -118,7 +118,7 @@ internal partial class BreakView : UserControl
         Words.Width = words.Width / places.Scale;
         // Who has chosen larger letters in Windows gets them here too. All grow by the same amount, so the small ones gain most.
         double more = 12 * (Look.TextScale - 1);
-        var (hint, reason) = shows ? (60, 38) : places.AloneLetters;
+        var (hint, reason) = shows ? places.Letters : places.AloneLetters;
         (Hint.FontSize, Hint.LineHeight) = (hint + more, hint + (shows ? 6 : 8) + more);
         (Reason.FontSize, Reason.LineHeight) = (reason + more, reason + (shows ? 6 : 10) + more);
         (Action.FontSize, Action.Height) = (26 + more, 60 + 2 * more);

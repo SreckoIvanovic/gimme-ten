@@ -95,7 +95,7 @@ internal sealed class CoverWindow : Window
             double before = _slide.Y;
             _slide.Step(dt);
             if (_slide.Y != before) Place();
-            _scene.IsIn = _slide.IsDown;
+            if (_slide.IsDown) _scene.Land();
             gone = _slide.IsUp;
         }
         else gone = _scene.IsGone;

@@ -7,7 +7,8 @@ using static GimmeTen.Tests.Person;
 namespace GimmeTen.Tests;
 
 /// <summary>
-/// A whole break from the card to the last slat, with an invented person who gets up, steps back and does three squats.
+/// A whole break in every scene, from the card until the last of it is gone, with an invented person who gets up, steps back and
+/// does three squats.
 /// When somebody wants pictures (see <see cref="Ui"/>), tools/make_film.py makes the film in the README out of them.
 /// </summary>
 public class FilmTests
@@ -15,13 +16,17 @@ public class FilmTests
     private const int Width = 1280, Height = 720, PerSecond = 25;
     private const double CardFor = 2.4, CameraTakes = 0.9, StepsBack = 1.7, StartsAt = 3.3, OneSquat = 2.2;
 
-    [Fact]
-    public Task A_whole_break() => Ui.Run(() =>
+    public static TheoryData<string> Names => [.. Scenes.All.Select(s => s.Name)];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public Task A_whole_break(string scene) => Ui.RunIn(Scenes.Named(scene), () =>
     {
+        string name = scene == Scenes.Blind.Name ? "movie" : $"movie-{scene}";
         var session = new BreakSession(3);
         var view = new BreakView(session, 2, showCamera: true) { Width = Width, Height = Height, RenderTransform = new TranslateTransform() };
         view.Scene.Enter();
-        var slide = new Slide(Height);
+        var slide = view.Scene.MovesItself ? null : new Slide(Height);
 
         var card = new WarningCard(3, canPostpone: true);
         var cardWay = new Spring(-170) { Target = 0, Stiffness = 200, Damping = 27 };
@@ -64,16 +69,20 @@ public class FilmTests
                     if (Ui.Folder != null) view.Show(Ui.Room(sample));
                     view.Show(sample);
                 }
-                view.Scene.IsIn = slide.IsDown;
                 view.Refresh(0, dt);
-                if (session.Phase == BreakPhase.Over) slide.GoUp();
-                slide.Step(dt);
+                if (session.Phase == BreakPhase.Over)
+                {
+                    slide?.GoUp();
+                    view.Scene.Leave();
+                }
+                slide?.Step(dt);
+                if (slide is { IsDown: true }) view.Scene.Land();
                 down.Add(session.Shown.Depth);
-                if (landed == 0 && slide.IsDown) landed = since;
-                if (up == 0 && slide.IsUp) up = now;
+                if (landed == 0 && (slide?.IsDown ?? (view.Scene as SceneView)!.IsIn)) landed = since;
+                if (up == 0 && (slide?.IsUp ?? view.Scene.IsGone)) up = now;
             }
-            ((TranslateTransform)view.RenderTransform).Y = slide.Y;
-            if (Ui.Folder != null) Ui.Draw(screen, $"movie-{i:000}", 1);
+            ((TranslateTransform)view.RenderTransform).Y = slide?.Y ?? (since < 0 ? -Height : 0);
+            if (Ui.Folder != null) Ui.Draw(screen, $"{name}-{i:000}", 1);
         }
 
         Assert.Equal((BreakOutcome.Completed, 3), (session.Outcome, session.Count));

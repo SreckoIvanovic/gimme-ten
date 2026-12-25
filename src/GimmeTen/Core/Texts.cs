@@ -57,6 +57,9 @@ internal static class Texts
         _ => "Without the camera this time.",
     } + " " + scene.Follow;
 
+    /// <summary>The first sentence, and the rest of it for smaller letters.</summary>
+    public static (string Hint, string Reason) InTwo(string words) => words.Split(' ', 2) is [var first, var rest] ? (first, rest) : (words, "");
+
     public const string WithoutCamera = "Do them without the camera";
     public const string CameraSettings = "Open the camera settings";
 

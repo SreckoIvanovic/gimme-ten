@@ -12,6 +12,7 @@ internal sealed class CountBlind : Blind, IScene
     private readonly BreakSession _session;
     private readonly LightNumber _number = new();
     private double _open, _frame;
+    private bool _hangs;
 
     /// <param name="alone">There is nothing else on this screen, so the number is in the middle.</param>
     public CountBlind(BreakSession session, bool alone)
@@ -29,13 +30,14 @@ internal sealed class CountBlind : Blind, IScene
     public BlindLayout? Layout { get; private set; }
     public Places? Places => Layout?.Places;
 
-    /// <summary>It has reached the bottom. Until then it hangs, and light comes through all of its slots.</summary>
-    public bool IsIn { get; set; } = true;
     public bool ShowsPicture { get; set; }
     public bool FramesPicture { get; set; }
 
     /// <summary>With all slots open, because it is about to slide down.</summary>
-    public void Enter() => (_open, IsIn) = (1, false);
+    public void Enter() => (_open, _hangs) = (1, true);
+
+    /// <summary>It has reached the bottom. Until then light comes through all of its slots.</summary>
+    public void Land() => _hangs = false;
 
     // The window takes care of everything else.
     bool IScene.MovesItself => false;
@@ -57,7 +59,7 @@ internal sealed class CountBlind : Blind, IScene
         }
         _number.Step(dt);
 
-        bool open = _session.IsFinished || !IsIn;
+        bool open = _session.IsFinished || _hangs;
         if (!Motion.On) (_open, _frame) = (open ? 1 : 0, FramesPicture ? 1 : 0);
         else
         {

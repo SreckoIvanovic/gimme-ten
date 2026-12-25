@@ -50,14 +50,18 @@ internal static class Ui
     });
 
     /// <summary>As if somebody had chosen this in the settings of the app.</summary>
-    public static Task RunIn(Theme theme, Action action) => Run(() =>
+    public static Task RunIn(Theme theme, Action action) => RunIn(Scenes.Blind, theme, 1, action);
+
+    public static Task RunIn(Scene scene, Action action, double textScale = 1) => RunIn(scene, Themes.Shutter, textScale, action);
+
+    private static Task RunIn(Scene scene, Theme theme, double textScale, Action action) => Run(() =>
     {
-        Look.AskTheme = () => theme;
+        (Look.AskScene, Look.AskTheme, Look.AskTextScale) = (() => scene, () => theme, () => textScale);
         Look.Update();
         try { action(); }
         finally
         {
-            Look.AskTheme = () => Themes.Shutter;
+            (Look.AskScene, Look.AskTheme, Look.AskTextScale) = (() => Scenes.Blind, () => Themes.Shutter, () => 1);
             Look.Update();
         }
     });

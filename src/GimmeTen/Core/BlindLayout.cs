@@ -36,7 +36,7 @@ public sealed record BlindLayout(BlindGrid Grid, double Scale, Cells Picture, do
             var (x, y, width, height) = Words;
             int top = Grid.Top + Picture.Row * Grid.Pitch;
             return new(Scale, new(x, top, Picture.Columns * Grid.Gap, Picture.Rows * Grid.Pitch), new(x, y, width, height), new(x, top, width, y + height - top),
-                new(x, Grid.Floor, width, Grid.Height - Grid.Floor)) { EndsOnRail = true, SkipWidth = 384 };
+                new(x, Grid.Floor, width, Grid.Height - Grid.Floor)) { Letters = (60, 38), AloneLetters = (100, 42), EndsOnRail = true, SkipWidth = 384 };
         }
     }
 

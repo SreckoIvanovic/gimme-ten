@@ -51,11 +51,21 @@ public class LookTests : TempFolder
     }
 
     /// <summary>Real pixels and the scale that Windows suggests for them.</summary>
-    public static TheoryData<int, int, double> Screens => new()
+    internal static readonly (int Width, int Height, double Scale)[] Sizes =
+    [
+        (1920, 1080, 1.25), (1366, 768, 1), (1280, 720, 1), (3840, 2160, 2), (2560, 1600, 1.5), (2256, 1504, 1.5),
+        (1920, 1200, 1), (3440, 1440, 1), (1280, 1024, 1), (1080, 1920, 1), (800, 600, 1),
+    ];
+
+    public static TheoryData<int, int, double> Screens
     {
-        { 1920, 1080, 1.25 }, { 1366, 768, 1 }, { 1280, 720, 1 }, { 3840, 2160, 2 }, { 2560, 1600, 1.5 }, { 2256, 1504, 1.5 },
-        { 1920, 1200, 1 }, { 3440, 1440, 1 }, { 1280, 1024, 1 }, { 1080, 1920, 1 }, { 800, 600, 1 },
-    };
+        get
+        {
+            var screens = new TheoryData<int, int, double>();
+            foreach (var (width, height, scale) in Sizes) screens.Add(width, height, scale);
+            return screens;
+        }
+    }
 
     /// <param name="frames">Enough for everything that moves to come to rest.</param>
     internal static BreakView Show(Stage stage, bool showCamera, int width, int height, double scale, double skipping = 0, int frames = 90)
@@ -67,10 +77,7 @@ public class LookTests : TempFolder
             view.Show(Ui.Room(stage.Last));
             view.Show(stage.Last);
         }
-        for (int i = 0; i < frames; i++)
-        {
-            view.Refresh(skipping, 1 / 60.0);
-        }
+        for (int i = 0; i < frames; i++) view.Refresh(skipping, 1 / 60.0);
         view.UpdateLayout();
         return view;
     }
@@ -213,7 +220,7 @@ public class LookTests : TempFolder
         Ui.Fit(start, 960, 540, 1);
         start.Scene.Refresh(1 / 60.0);
         Assert.Equal(1, Lit(start.Blind()));
-        start.Scene.IsIn = true;
+        start.Scene.Land();
         Film(start, "start", 0.6);
         Assert.InRange(Lit(start.Blind()), 0.02, 0.4);
 
@@ -238,10 +245,7 @@ public class LookTests : TempFolder
         var before = Ui.Draw(view, $"skip-{state}-before", 1);
 
         stage.Session.Skip();
-        for (int i = 0; i < 30; i++)
-        {
-            view.Refresh(1, 1 / 60.0);
-        }
+        for (int i = 0; i < 30; i++) view.Refresh(1, 1 / 60.0);
 
         Assert.Equal(BreakPhase.Over, stage.Session.Phase);
         Assert.Equal(before, Ui.Draw(view, $"skip-{state}-after", 1));
