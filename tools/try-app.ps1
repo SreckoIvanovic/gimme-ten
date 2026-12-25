@@ -5,57 +5,12 @@ param(
     [string]$Theme = 'Shutter', # for the break. All that the settings offer, so it may be a scene as well
     [string]$Pictures # a folder for pictures of the screen
 )
-$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/checks.ps1"
 $Exe = Resolve-Path $Exe
-Add-Type -Namespace Native -Name Windows -MemberDefinition @'
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
-[DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr window, out int process);
-[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
-'@
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
-if ($Pictures) {
-    New-Item -ItemType Directory -Force $Pictures | Out-Null
-    $Pictures = Resolve-Path $Pictures
-}
 
-function Save-Screen([string]$Name) {
-    if (-not $Pictures) { return }
-    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
-    $graphics = [Drawing.Graphics]::FromImage($picture)
-    $graphics.CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
-    $picture.Save((Join-Path $Pictures "$Name.png"))
-    $graphics.Dispose(); $picture.Dispose()
-}
-
-function Start-App([string[]]$Switches) {
-    $app = Start-Process $Exe -ArgumentList ($Switches + '--no-camera', '--data', "`"$data`"") -PassThru
-    $null = $app.Handle # without this there is no exit code later
-    $app
-}
-
-function Wait-Window($App, [string]$Title) {
-    for ($i = 0; $i -lt 60; $i++) {
-        if ($App.HasExited) { throw "The app ended with code $($App.ExitCode) instead of showing '$Title'." }
-        $window = [IntPtr]::Zero
-        while (($window = [Native.Windows]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, $Title)) -ne [IntPtr]::Zero) {
-            $process = 0
-            $null = [Native.Windows]::GetWindowThreadProcessId($window, [ref]$process)
-            if ($process -eq $App.Id -and [Native.Windows]::IsWindowVisible($window)) {
-                Start-Sleep 1 # until everything in it is drawn
-                return $window
-            }
-        }
-        Start-Sleep -Milliseconds 250
-    }
-    throw "There is no window '$Title'."
-}
-
-# Chooses one theme after the other, the way a screen reader does it.
+# Chooses one theme after the other.
 function Test-Themes($Window) {
-    $isChoice = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::RadioButton)
-    $samples = @([Windows.Automation.AutomationElement]::FromHandle($Window).FindAll('Descendants', $isChoice) | Where-Object { $_.Current.Name -like 'Theme: *' })
+    $samples = Find-Part $Window 'Theme: *'
     if ([Windows.Forms.SystemInformation]::HighContrast) { # then the colours of Windows count, and there is nothing to choose
         if ($samples) { throw 'There are themes to choose from, and none of them would change anything.' }
         return
@@ -86,26 +41,21 @@ function Save-Weeks {
 
 # What the overview says before anybody points at a day.
 function Test-Weeks($Window) {
-    $all = [Windows.Automation.AutomationElement]::FromHandle($Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)
-    $overview = @($all | Where-Object { $_.Current.Name -like 'Squats per day. This week: *' })
+    $overview = Find-Part $Window 'Squats per day. This week: *'
     if ($overview.Count -ne 1) { throw 'The overview of the last weeks is missing.' }
-    if (-not ($all | Where-Object { $_.Current.Name -eq 'Each light is 10 squats' })) { throw 'It does not say what a light means.' }
+    if (-not (Find-Part $Window 'Each light is 10 squats')) { throw 'It does not say what a light means.' }
     "Overview: $($overview[0].Current.Name)"
 }
 
 # Runs a part with a folder of its own for the app, and shows afterwards what the app wrote into its log.
 function Invoke-Part([string]$Name, [scriptblock]$Part) {
     "--- $Name"
-    $script:data = Join-Path ([IO.Path]::GetTempPath()) "gimme-ten-$([guid]::NewGuid().ToString('n'))"
-    New-Item -ItemType Directory $data | Out-Null
+    $script:data = New-Folder
     @{ Scene = $Theme; Theme = $Theme } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json') # an unknown name means the usual one
     try { & $Part }
     finally {
-        $script:log = Get-Content (Join-Path $data 'log.txt') -Encoding utf8
-        Write-Host ($log -join "`n")
-        Remove-Item $data -Recurse -Force
+        try { Show-Log } finally { Remove-Item $data -Recurse -Force }
     }
-    if ($log -match 'error|Fatal') { throw 'The log mentions an error.' }
 }
 
 Invoke-Part 'a break' {
@@ -120,10 +70,10 @@ Invoke-Part 'a break' {
         Save-Screen ('break-{0:00.00}' -f $second)
     }
     if ($app.ExitCode -ne 0) { throw "The app ended with code $($app.ExitCode)." }
+    if (-not (Measure-Log 'Break ended: Completed, 3 squats')) { throw 'The break did not end with three squats.' }
+    $expected = if ([Windows.Forms.SystemInformation]::HighContrast) { 'contrast' } else { $Theme }
+    if (-not (Measure-Log "(Scene|Theme): $expected$")) { throw "The theme of the break was not $expected." }
 }
-if (-not ($log -match 'Break ended: Completed, 3 squats')) { throw 'The break did not end with three squats.' }
-$expected = if ([Windows.Forms.SystemInformation]::HighContrast) { 'contrast' } else { $Theme }
-if (-not ($log -match "(Scene|Theme): $expected$")) { throw "The theme of the break was not $expected." }
 
 Invoke-Part 'the windows' {
     Save-Weeks
@@ -131,7 +81,7 @@ Invoke-Part 'the windows' {
     try {
         $welcome = Wait-Window $app 'Gimme Ten' # the first start says what the app does
         Save-Screen 'welcome'
-        $null = [Native.Windows]::PostMessage($welcome, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE: like the X
+        Close-Window $welcome
         $second = Start-App # a second one opens the settings of the first
         if (-not $second.WaitForExit(15000)) { Stop-Process -Id $second.Id -Force; throw 'The app runs twice.' }
         $settings = Wait-Window $app 'Gimme Ten settings'

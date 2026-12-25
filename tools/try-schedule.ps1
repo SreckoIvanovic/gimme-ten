@@ -5,33 +5,12 @@ param(
     [Parameter(Mandatory)][string]$Exe,
     [string]$Pictures # a folder for pictures of the screen
 )
-$ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This would cover the screen again and again.' }
+. "$PSScriptRoot/checks.ps1"
 $Exe = Resolve-Path $Exe
-Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int what, int x, int y, int data, IntPtr extra);'
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
-if ($Pictures) {
-    New-Item -ItemType Directory -Force $Pictures | Out-Null
-    $Pictures = Resolve-Path $Pictures
-}
-$data = Join-Path ([IO.Path]::GetTempPath()) "gimme-ten-$([guid]::NewGuid().ToString('n'))"
-New-Item -ItemType Directory $data | Out-Null
+$data = New-Folder
 '{ "Welcomed": true, "IntervalMinutes": 1, "Squats": 3 }' | Set-Content (Join-Path $data 'settings.json')
-
-function Save-Screen([string]$Name) {
-    if (-not $Pictures) { return }
-    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
-    $graphics = [Drawing.Graphics]::FromImage($picture)
-    $graphics.CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
-    $picture.Save((Join-Path $Pictures "$Name.png"))
-    $graphics.Dispose(); $picture.Dispose()
-}
-
-function Get-Log([string]$Text = '') { Get-Content (Join-Path $data 'log.txt') -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match $Text } }
-
-# How often something is in the log.
-function Measure-Log([string]$Text) { @(Get-Log $Text).Count }
+Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int what, int x, int y, int data, IntPtr extra);'
 
 # Somebody sits at the computer: without that there would be no breaks. The window that fills the screen has to stay alive too.
 function Wait-Seconds([double]$Seconds, [scriptblock]$Until = { $false }) {
@@ -52,11 +31,10 @@ function Wait-Log([string]$Text, [int]$Times, [double]$Seconds) {
     '{0,5:0.0} s until: {1}' -f $clock.Elapsed.TotalSeconds, (@(Get-Log $Text)[$Times - 1] -replace '^\S+ \S+\s+')
 }
 
-$app = Start-Process $Exe -ArgumentList '--no-camera', '--mute', '--data', "`"$data`"" -PassThru
-$null = $app.Handle # without this there is no exit code later
+$app = Start-App '--mute'
 try {
     '--- the first round'
-    Wait-Log 'less than a minute' 1 45
+    Wait-Log 'A card announces the break' 1 45
     $null = Wait-Seconds 2
     Save-Screen 'card'
     Wait-Log 'Break: 3 squats' 1 40
@@ -72,11 +50,11 @@ try {
     Wait-Log 'The break is waiting: .+ fills the screen' 1 45
     $null = Wait-Seconds 45
     Save-Screen 'waiting'
-    if ((Measure-Log 'Break: ') -ne 1 -or (Measure-Log 'less than a minute') -ne 1) { throw 'It did not wait.' }
+    if ((Measure-Log 'Break: ') -ne 1 -or (Measure-Log 'A card announces the break') -ne 1) { throw 'It did not wait.' }
     $film.Close()
 
     '--- the next round, started from the card'
-    Wait-Log 'less than a minute' 2 75
+    Wait-Log 'A card announces the break' 2 75
     $null = Wait-Seconds 2
     $isApp = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id
     $isStart = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Start now'
@@ -90,12 +68,10 @@ try {
     $day = @($days.PSObject.Properties.Value)[-1]
     "Statistics: $($day.Breaks) breaks, $($day.Squats) squats"
     if ($day.Breaks -ne 2 -or $day.Squats -ne 6) { throw 'The statistics are wrong.' }
-    if (Measure-Log 'error|Fatal') { throw 'The log mentions an error.' }
 }
 finally {
     Save-Screen 'end'
     if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() }
     '--- the log'
-    Get-Log
-    Remove-Item $data -Recurse -Force
+    try { Show-Log } finally { Remove-Item $data -Recurse -Force }
 }
