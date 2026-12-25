@@ -42,6 +42,9 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
 
     public SchedulerState State { get; private set; } = SchedulerState.Counting;
 
+    /// <summary>Nobody has been at the computer for so long that the time starts over.</summary>
+    public bool IsAway { get; private set; }
+
     /// <summary>Until the cover comes down, if nothing gets in the way.</summary>
     public TimeSpan Left => State switch
     {
@@ -59,7 +62,7 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
     public SchedulerAction Look(Activity a)
     {
         var passed = _last is { } last ? Max(a.Now - last, TimeSpan.Zero) : TimeSpan.Zero;
-        _last = a.Now;
+        (_last, IsAway) = (a.Now, false);
         if (State == SchedulerState.OnBreak) return SchedulerAction.None;
 
         if (_pausedUntil is { } until)
@@ -80,7 +83,8 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
         var idle = a.Busy ? TimeSpan.Zero : _lastBusy is { } busy ? Min(a.Idle, a.Now - busy) : a.Idle;
         // The same with a video in a window. But that one may also be playing in an empty room, so the break waits for a touch.
         var gone = _lastWatched is { } watched ? Min(idle, a.Now - watched) : idle;
-        if (_away >= NaturalBreak || gone >= NaturalBreak)
+        IsAway = _away >= NaturalBreak || gone >= NaturalBreak;
+        if (IsAway)
         {
             bool card = State == SchedulerState.Card;
             StartOver();

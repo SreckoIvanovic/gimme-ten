@@ -1,6 +1,6 @@
 # Gimme Ten privacy policy
 
-*Last updated: December 25, 2026*
+*Last updated: December 26, 2026*
 
 Gimme Ten runs entirely on your computer. It has no account, no ads, no analytics and no telemetry. It contains no network
 code, so nothing it sees or stores is sent anywhere, and the developer does not receive any of your data.
@@ -18,7 +18,8 @@ These files are in `%APPDATA%\GimmeTen` (or, for a Microsoft Store version, in t
 
 - `settings.json`: your settings. If you tell the app never to wait for a program again, its name is in there too.
 - `stats.json`: how many breaks and squats you did on which day.
-- `log.txt`: a small diagnostic log, for example when a break started and how it ended, or which program it had to wait for.
+- `log.txt`: a small diagnostic log, for example when a break started and how it ended, which program it had to wait for, or that
+  nobody was at the computer for five minutes, which is a break too.
   About the squats it says how deep they were and whether they were counted.
 - `recordings`: only if you use the camera check window or write `"RecordBreaks": true` into `settings.json`. Numbers only: the time, and
   the position and size of the face.

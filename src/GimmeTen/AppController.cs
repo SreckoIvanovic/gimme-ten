@@ -27,7 +27,7 @@ internal sealed class AppController : IDisposable
     private BreakController? _break;
     private WarningCard? _card;
     private Busy? _reason;
-    private (SchedulerState State, Busy? Reason) _logged;
+    private (SchedulerState State, Busy? Reason, bool Away) _logged;
     private int _looks;
     private bool _watches;
 
@@ -100,10 +100,10 @@ internal sealed class AppController : IDisposable
         }
         _card?.Update(_scheduler.Left);
         ShowState();
-        var state = (_scheduler.State, WaitsFor);
+        var state = (_scheduler.State, WaitsFor, _scheduler.IsAway);
         if (state == _logged) return;
         _logged = state;
-        Log.Write(state.State == SchedulerState.Card ? "A card announces the break" : Status);
+        Log.Write(state.IsAway ? "Nobody is here, so the time starts over" : state.State == SchedulerState.Card ? "A card announces the break" : Status);
     }
 
     /// <summary>What holds back the break, if anything does.</summary>

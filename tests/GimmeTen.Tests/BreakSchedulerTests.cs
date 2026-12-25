@@ -115,6 +115,22 @@ public class BreakSchedulerTests
     }
 
     [Fact]
+    public void It_knows_that_nobody_is_there()
+    {
+        var desk = new Desk().Work(20).Away(4.9);
+        Assert.False(desk.Scheduler.IsAway);
+        Assert.True(desk.Away(0.2).Scheduler.IsAway);
+        Assert.False(desk.Work(0.1).Scheduler.IsAway);
+
+        Assert.True(desk.Lock(5.1).Scheduler.IsAway);
+        Assert.False(desk.Work(0.1).Scheduler.IsAway);
+
+        // Somebody who starts a break is there.
+        desk.Away(6).Scheduler.StartNow();
+        Assert.False(desk.Away(0.1).Scheduler.IsAway);
+    }
+
+    [Fact]
     public void A_short_lock_stops_the_time_and_a_long_one_starts_it_over()
     {
         var desk = new Desk().Work(30).Lock(4);
