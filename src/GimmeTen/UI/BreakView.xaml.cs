@@ -11,8 +11,8 @@ internal partial class BreakView : UserControl
     private readonly BreakSession _session;
     private readonly int? _doneToday;
     private readonly bool _showCamera;
+    private readonly TranslateTransform _shift = new(); // always the same one: for a new one, WPF would arrange everything again
     private string _said = "";
-    private Vector _shift;
 
     /// <param name="doneToday">Breaks done today, without this one. Null: this one doesn't count.</param>
     /// <param name="showCamera">False: only the number, which squats along with the person.</param>
@@ -21,8 +21,13 @@ internal partial class BreakView : UserControl
         (_session, _doneToday, _showCamera) = (session, doneToday, showCamera);
         Look.Update();
         InitializeComponent();
+        Things.RenderTransform = _shift;
         Scene = SceneViews.New(session, alone: false);
-        Scene.Fitted += Arrange;
+        Scene.Fitted += () =>
+        {
+            Arrange();
+            Follow(); // already in the first frame, before anything moves
+        };
         Stage.Children.Insert(0, (UIElement)Scene);
         Skip.MouseLeftButtonDown += (_, _) => Skip.CaptureMouse();
         Skip.MouseLeftButtonUp += (_, _) => Skip.ReleaseMouseCapture();
@@ -58,9 +63,14 @@ internal partial class BreakView : UserControl
     {
         Update(skipping);
         Scene.Refresh(dt);
-        // What lies on top of the scene comes and goes with it.
+        Follow();
+    }
+
+    /// <summary>What lies on top of the scene comes and goes with it.</summary>
+    private void Follow()
+    {
         if (Things.Opacity != Scene.WordsShown) Things.Opacity = Scene.WordsShown;
-        if (_shift != Scene.Shift) Things.RenderTransform = new TranslateTransform((_shift = Scene.Shift).X, _shift.Y);
+        (_shift.X, _shift.Y) = (Scene.Shift.X, Scene.Shift.Y);
     }
 
     private void Update(double skipping)

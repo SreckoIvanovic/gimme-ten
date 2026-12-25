@@ -218,6 +218,56 @@ public class SceneTests : TempFolder
         }
     });
 
+    /// <summary>
+    /// The window is there a moment before anything in it moves, and at the end one can see through it again. Words over the desktop would
+    /// flash up, or hang in the air.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task The_words_are_only_where_the_scene_is(string name)
+    {
+        foreach (double letters in new[] { 1, 2.25 })
+            await Ui.RunIn(Scenes.Named(name), () =>
+            {
+                foreach (var (width, height, scale) in LookTests.Sizes)
+                {
+                    var view = new BreakView(new BreakSession(10), 2, showCamera: true);
+                    view.Scene.Enter();
+                    Ui.Fit(view, width, height, scale);
+                    Check(view, width, height, scale, "before it comes");
+                }
+                foreach (var (width, height) in new[] { (640, 360), (360, 640) })
+                {
+                    var view = new BreakView(new BreakSession(10), 2, showCamera: true);
+                    view.Scene.Enter();
+                    Ui.Fit(view, width, height, 1);
+                    for (int i = 1; i <= 40; i++)
+                    {
+                        view.Refresh(0, 1 / 30.0);
+                        Check(view, width, height, 1, $"{i / 30.0:0.00} s after it came");
+                    }
+                    foreach (string state in new[] { "counting", "done" })
+                    {
+                        view = LookTests.Show(LookTests.States[state](), true, width, height, 1);
+                        view.Scene.Leave();
+                        for (int i = 1; !view.Scene.IsGone; i++)
+                        {
+                            view.Refresh(0, 1 / 30.0);
+                            Check(view, width, height, 1, $"{state}, {i / 30.0:0.00} s after it left");
+                        }
+                    }
+                }
+            }, letters);
+
+        void Check(BreakView view, int width, int height, double scale, string when)
+        {
+            view.UpdateLayout(); // as WPF does before every frame
+            byte[] all = Pixels(view, width, height, scale), scene = Pixels((Visual)view.Scene, width, height, scale);
+            for (int i = 3; i < all.Length; i += 4)
+                if (all[i] > scene[i] + 3) Assert.Fail($"{width} x {height}, {when}: something at {i / 4 % width}, {i / 4 / width}");
+        }
+    }
+
     /// <summary>Some people get dizzy from things that move, and have turned that off in Windows.</summary>
     [Theory]
     [MemberData(nameof(Names))]

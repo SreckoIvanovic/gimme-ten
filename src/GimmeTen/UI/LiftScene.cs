@@ -23,12 +23,14 @@ internal sealed class LiftScene(Func<Moment?> ask, bool alone) : SceneView(ask, 
 
     private readonly Spring _floor = new(0) { Stiffness = 120, Damping = 15 };
     private double _high;
+    private double _shown; // how much of the words
 
     /// <summary>How far the doors are open.</summary>
     private double Open => Math.Max(1 - Smooth(Coming), Smooth(Going));
 
-    /// <summary>The picture and the words are on the left door.</summary>
-    public override Vector Shift => Layout is { } layout ? new(-Math.Round(layout.Free.MiddleX * Open) / PixelsPerUnit, 0) : default;
+    /// <summary>The picture and the words are on the left door. On an upright screen they are too wide for it, and only there while the doors are closed.</summary>
+    public override Vector Shift => Layout is { Upright: false } layout ? new(-Math.Round(layout.Free.MiddleX * Open) / PixelsPerUnit, 0) : default;
+    public override double WordsShown => Layout is { Upright: true } ? Open > 0 ? 0 : _shown : 1;
 
     /// <summary>The colours of a floor. The last one is always under the sky.</summary>
     internal static (Rgb Wall, Rgb Number) Colours(int floor, int target) => floor >= target ? Roof : floor <= 0 ? Ground : Floors[(floor - 1) % Floors.Length];
@@ -48,6 +50,7 @@ internal sealed class LiftScene(Func<Moment?> ask, bool alone) : SceneView(ask, 
         _floor.Target = Moment.Done;
         if (moves) _floor.Step(dt);
         else _floor.Snap();
+        _shown = Open > 0 ? 0 : moves ? Math.Min(1, _shown + dt / 0.2) : 1;
     }
 
     protected override void Draw(DrawingContext d, SceneLayout layout)
