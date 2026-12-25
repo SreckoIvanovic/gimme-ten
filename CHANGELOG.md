@@ -9,7 +9,8 @@ The first version.
 - Waits during calls, films, games and presentations, and says for which program. It can be told never to wait for one of them again.
 - Starts over when you were away for five minutes. Watching a video without touching anything is not being away.
 - Pauses a video while the screen is covered, and lets it go on afterwards.
-- Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light.
+- Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light. It also notices when the camera
+  is covered.
 - Follows the one who does the squats when somebody else is in the room too.
 - Looks a second time when a head moves too fast for the light in the room, or is far away from the camera.
 - Works without a camera too. The number squats ahead of you, on your honor.

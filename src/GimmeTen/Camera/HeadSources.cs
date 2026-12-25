@@ -8,8 +8,11 @@ internal static class HeadSources
     {
         null => new CameraHeadSource(cameras),
         FakeCamera.Squats => new RecordedHeadSource(RecordedHeadSource.Demo()),
-        FakeCamera.Nobody => new RecordedHeadSource(new HeadRecording(0, "nobody there",
-            [.. Enumerable.Range(0, 15 * 600).Select(i => new HeadSample(i / 15.0, null, 1280, 720))])),
+        FakeCamera.Nobody => Nobody(light: null),
+        FakeCamera.Dark => Nobody(light: 6),
         _ => new BrokenHeadSource(fake.Value),
     };
+
+    private static RecordedHeadSource Nobody(double? light) =>
+        new(new HeadRecording(0, "nobody there", [.. Enumerable.Range(0, 15 * 600).Select(i => new HeadSample(i / 15.0, null, 1280, 720, light))]));
 }

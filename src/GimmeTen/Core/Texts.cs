@@ -19,6 +19,7 @@ internal static class Texts
     public static string Hint(BreakHint hint) => hint switch
     {
         BreakHint.StandUp => "Stand up and step back",
+        BreakHint.Dark => "Turn on a light",
         BreakHint.NoFace => "Step back or turn on a light",
         BreakHint.StepBack => "A bit farther back",
         BreakHint.TiltUp => "Tilt the screen up a little",
@@ -35,6 +36,7 @@ internal static class Texts
     public static string Reason(BreakHint hint) => hint switch
     {
         BreakHint.StandUp => "The camera has to see your head.",
+        BreakHint.Dark => "The camera sees only darkness. Is it covered?",
         BreakHint.NoFace => "The camera can't see your face. Tilting the screen can help too.",
         BreakHint.StepBack => "Your squat doesn't fit in the picture yet.",
         BreakHint.TiltDown => "Your squat doesn't fit in the picture yet. Stepping back can help too.",

@@ -15,6 +15,8 @@ internal sealed class Stage
     public int HintsBeforeFirst;
     /// <summary>What the camera sent last.</summary>
     public HeadSample Last = new(0, null, Width, Height);
+    /// <summary>How bright the pictures are, if the camera says so.</summary>
+    public double? Light;
 
     public Stage(int squats = 10)
     {
@@ -37,7 +39,7 @@ internal sealed class Stage
         foreach (var f in frames)
         {
             while (Now < start + f.Seconds) Step();
-            Last = new HeadSample(Now, f.CenterY is { } y ? new FaceBox(640 - f.FaceHeight / 2, y - f.FaceHeight / 2, f.FaceHeight, f.FaceHeight) : null, Width, Height);
+            Last = new HeadSample(Now, f.CenterY is { } y ? new FaceBox(640 - f.FaceHeight / 2, y - f.FaceHeight / 2, f.FaceHeight, f.FaceHeight) : null, Width, Height, Light);
             Session.See(Last);
         }
         return this;

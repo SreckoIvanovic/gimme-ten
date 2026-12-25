@@ -31,7 +31,7 @@ public enum BreakOutcome
 }
 
 /// <summary>What to tell the person right now.</summary>
-public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, TiltDown, StandStill, Ready, Deeper, LookUp, LastOne }
+public enum BreakHint { None, StandUp, Dark, NoFace, StepBack, TiltUp, TiltDown, StandStill, Ready, Deeper, LookUp, LastOne }
 
 /// <summary>
 /// One break from the moment the cover comes down. Knows nothing about windows or cameras: it gets the time, what the
@@ -51,6 +51,7 @@ public sealed class BreakSession
     private const double DeeperSeconds = 2.5;
     private const double OutOfSight = 0.3;      // a gap in which the head can have been somewhere else
     private const double LongestFrame = 1;      // seconds; after a longer one, the computer had no time for this app
+    private const double Dark = 20, DarkSeconds = 2; // of 255. Many cameras begin with a few black pictures, so not at once
 
     private readonly SquatCounter _counter;
     private readonly Placement _placement = new();
@@ -59,6 +60,7 @@ public sealed class BreakSession
     private bool _turnedUnseen;
     private BreakHint _candidate = BreakHint.StandUp;
     private double _candidateSince;
+    private double? _darkSince;
     private BreakHint? _problem;
     private bool _everSeen;
 
@@ -143,6 +145,8 @@ public sealed class BreakSession
         if (!NeedsCamera) return;
         _lastFrame = _now;
         if (Phase == BreakPhase.Starting) (Phase, _lastFace) = (BreakPhase.Framing, _now);
+        if (sample.Face == null && sample.Light < Dark) _darkSince ??= _now;
+        else _darkSince = null;
         if (sample.Face is not { } face) return;
         double gone = _now - _lastFace;
         _lastFace = _now;
@@ -237,6 +241,7 @@ public sealed class BreakSession
     private BreakHint Wanted(double lost)
     {
         if (Phase == BreakPhase.Starting) return BreakHint.StandUp;
+        if (_now - _darkSince > DarkSeconds) return BreakHint.Dark;
         if (lost > (Phase == BreakPhase.Framing ? OfferAfterLost : 3)) return BreakHint.NoFace;
         if (!_everSeen || (Phase == BreakPhase.Framing && lost > 1.5)) return BreakHint.StandUp;
 

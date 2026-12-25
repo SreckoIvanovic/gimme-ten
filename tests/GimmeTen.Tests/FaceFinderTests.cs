@@ -84,6 +84,18 @@ public class FaceFinderTests
         Assert.Equal((20, 0, 0), finder.Looks);
     }
 
+    [DetectorFact]
+    public async Task It_says_how_bright_the_picture_is()
+    {
+        var finder = await CreateAsync();
+        foreach (double light in new[] { 0.8, 0.35, 0.05, 0.3 })
+        {
+            await finder.FindAsync(new FakeRoom(light, 3).Picture(), 1280, 720, 0);
+
+            Assert.InRange(finder.Light, 128 * light - 3, 128 * light + 3);
+        }
+    }
+
     // ---- getting the picture ready, without the detector ---------------------------------------------------------
 
     [Fact]

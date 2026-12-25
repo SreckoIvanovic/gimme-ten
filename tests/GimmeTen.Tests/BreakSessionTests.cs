@@ -268,6 +268,42 @@ public class BreakSessionTests
     }
 
     [Fact]
+    public void In_the_dark_nobody_has_to_wait_for_the_advice()
+    {
+        var stage = new Stage { Light = 8 }.Nobody(1.5); // many cameras begin with a few black pictures
+        Assert.Equal([BreakHint.StandUp], stage.Hints);
+
+        stage.Nobody(2);
+        Assert.Equal([BreakHint.StandUp, BreakHint.Dark], stage.Hints);
+
+        stage.Light = 90;
+        stage.Nobody(1);
+        Assert.Equal(BreakHint.StandUp, stage.Session.Hint);
+        stage.Watch(new Person { Face = 80 }.Moves(3, _ => 0));
+        Assert.Equal(BreakHint.Ready, stage.Session.Hint);
+    }
+
+    [Fact]
+    public void Whoever_is_seen_in_the_dark_needs_no_light()
+    {
+        var stage = new Stage(3) { Light = 8 }.Watch(new Person { Face = 80 }.Moves(14, Squats(start: 2, count: 3)));
+
+        Assert.DoesNotContain(BreakHint.Dark, stage.Hints);
+        Assert.Equal([BreakOutcome.Completed], stage.Outcomes);
+    }
+
+    [Fact]
+    public void When_the_light_goes_out_during_the_squats_it_says_so()
+    {
+        var stage = new Stage { Light = 90 }.Watch(new Person { Face = 80 }.Moves(8, Squats(start: 2, count: 2)));
+
+        stage.Light = 5;
+        stage.Nobody(3);
+
+        Assert.Equal(BreakHint.Dark, stage.Session.Hint);
+    }
+
+    [Fact]
     public void A_room_that_is_too_small_gets_the_way_out_too()
     {
         var stage = new Stage().Watch(new Person { Face = 200, StandingAt = 420 }.Moves(32, _ => 0));

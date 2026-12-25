@@ -25,6 +25,9 @@ internal sealed class FaceFinder(FaceDetector detector)
     /// <summary>How often a face was looked for, how often it was there, and how often only the second look has found it.</summary>
     public (int All, int Found, int Second) Looks { get; private set; }
 
+    /// <summary>How bright the last picture was as a whole, from 0 (black) to 255.</summary>
+    public double Light { get; private set; }
+
     /// <param name="gray">The whole picture, one byte per pixel.</param>
     /// <param name="width">Of the picture.</param>
     /// <param name="height">Of the picture.</param>
@@ -34,6 +37,9 @@ internal sealed class FaceFinder(FaceDetector detector)
         int scale = Math.Max(1, Math.Max(width, height) / LooksAt), across = width / scale, down = height / scale;
         var face = await LookAsync(0, 0, scale, 0);
         bool atFirst = face != null;
+        long sum = 0;
+        foreach (byte pixel in _part) sum += pixel;
+        Light = (double)sum / _part.Length;
 
         if (!atFirst && _picker.Followed(now) is { } last)
         {

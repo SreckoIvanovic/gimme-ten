@@ -7,6 +7,8 @@ public enum FakeCamera
     Squats,
     /// <summary>A camera that works but never sees a face.</summary>
     Nobody,
+    /// <summary>The same with a black picture, as if the lens were covered.</summary>
+    Dark,
     /// <summary>A camera that starts but never sends a picture.</summary>
     Silent,
     Busy, Denied, Missing,

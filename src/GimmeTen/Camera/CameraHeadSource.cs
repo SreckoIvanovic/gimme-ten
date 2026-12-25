@@ -251,7 +251,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
         try
         {
             var face = await _finder!.FindAsync(_gray, width, height, seconds);
-            if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height));
+            if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height, _finder.Light));
         }
         catch (Exception ex) { Log.Write("Face detection: " + ex.Message); }
         finally { Volatile.Write(ref _detecting, 0); }
