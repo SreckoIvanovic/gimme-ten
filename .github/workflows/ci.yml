@@ -80,7 +80,7 @@ jobs:
           retention-days: 1
 
   day:
-    name: A break every minute, on ${{ matrix.os }}
+    name: From installing to removing, on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -96,16 +96,18 @@ jobs:
         run: dotnet publish src/GimmeTen -c Release -r win-x64 -o publish
       - name: Turn on animations, which a server doesn't have but everybody else does
         run: ./tools/turn-on-animations.ps1
-      - name: The card, a break, waiting for something that fills the screen, and the next break
+      - name: All day long with a break every minute, also while something fills the screen
         run: ./tools/try-schedule.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
       - name: Three recorded squats without a camera, then the windows
         if: matrix.os == 'windows-2022' # on the newer one there are jobs of their own for that
         run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
+      - name: Installing it, a newer one while it runs, and removing it
+        run: ./tools/try-install.ps1 -Pictures pictures
       - name: Keep pictures of the screen
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: The screen every minute on ${{ matrix.os }}
+          name: The screen on ${{ matrix.os }}
           path: pictures
           retention-days: 14
 
