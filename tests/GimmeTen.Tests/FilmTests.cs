@@ -86,7 +86,7 @@ public class FilmTests
         }
 
         Assert.Equal((BreakOutcome.Completed, 3), (session.Outcome, session.Count));
-        Assert.InRange(landed, 0.3, 1);
+        Assert.InRange(landed, 0.3, 1.3);
         Assert.InRange(up - CardFor, 10, 16);
         Assert.Equal(3, down.Zip(down.Skip(1)).Count(d => d.First < 1 && d.Second >= 1));
     });

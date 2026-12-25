@@ -110,10 +110,7 @@ internal sealed class LiftScene(Func<Moment?> ask, bool alone) : SceneView(ask, 
             d.Dot(i < Moment.Done ? On : Off, x, y, size, size);
         }
 
-        if (!ShowsPicture || layout.Places is not { } places) return;
-        double around = Math.Round(9 * u);
-        var mirror = places.Picture;
-        d.Box(Rgb.Mix(theme.RailHigh, theme.Sky.Day.High, Framed), mirror.X - around, mirror.Y - around, mirror.Width + 2 * around, mirror.Height + 2 * around, 12 * u);
+        if (ShowsPicture && layout.Places is { } places) Frame(d, places, theme.RailHigh);
     }
 
     private static void Clouds(DrawingContext d, Box free, double y, double high, double u)

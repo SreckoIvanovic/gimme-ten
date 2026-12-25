@@ -53,5 +53,6 @@ internal static class SceneViews
 
     /// <summary>Null for the blind.</summary>
     public static SceneView? New(Scene scene, Func<Moment?> ask, bool alone) =>
-        scene == Scenes.Lift ? new LiftScene(ask, alone) : null;
+        scene == Scenes.Lift ? new LiftScene(ask, alone) :
+        scene == Scenes.Sun ? new SunScene(ask, alone) : null;
 }

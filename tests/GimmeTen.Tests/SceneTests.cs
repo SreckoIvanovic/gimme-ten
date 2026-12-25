@@ -130,8 +130,12 @@ public class SceneTests : TempFolder
                 foreach (double depth in done == target ? new[] { 0.0 } : [0, 1])
                 {
                     var view = Still(name, new(done, target, depth, Ready: true, Finished: done == target), width, height);
-                    var (number, middle, high) = view.Figure;
-                    string what = $"{number}, {done} of {target}, {depth} deep";
+                    string what = $"{done} of {target}, {depth} deep";
+                    if (view.Figure is not var (number, middle, high))
+                    {
+                        Assert.True(depth > 0, $"{what}: there is no number"); // some hide it when it changes
+                        continue;
+                    }
                     Assert.InRange(number, done, done + 1); // some already show the one that is being done
                     var bounds = Flat.NumberShape(number).Bounds;
                     bounds = new Rect(middle.X + bounds.X * high, middle.Y + bounds.Y * high, bounds.Width * high, bounds.Height * high);
@@ -250,7 +254,7 @@ public class SceneTests : TempFolder
         Ui.Draw(view, $"scene-{name}-other-screen", 1);
 
         Assert.Null(view.Places);
-        Assert.InRange(view.Figure.Middle.X, 700, 1220);
+        Assert.InRange(view.Figure!.Value.Middle.X, 700, 1220);
         Assert.Equal("4 of 10", System.Windows.Automation.AutomationProperties.GetName(view));
     });
 

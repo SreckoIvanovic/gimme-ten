@@ -33,8 +33,19 @@ public static class Scenes
         },
     };
 
+    /// <summary>The colours of an evening at the sea.</summary>
+    public static readonly Scene Sun = new("Sun", "The sun, setting and rising again with you")
+    {
+        Begins = "The sun sets", Follow = "Squat along with the sun.",
+        Theme = new("Sun", "Dusk at the sea", Weave.Slots, new Sky(new Daylight(0xFFCB78, 0xFF9E57)))
+        {
+            Slat = 0x2A2249, SlatShade = (0x312853, 0x261E42), Rail = 0x3A2F62, RailHigh = 0x44386F, Room = 0x140F29, Empty = 0x5F7191,
+            Chalk = 0xFFF6E9, Haze = 0xC6BFDB, Outline = 0xA096BA, OnLight = 0x2A1206, Picked = 0x54478A,
+        },
+    };
+
     /// <summary>In the order in which they are offered.</summary>
-    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift];
+    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift, Sun];
 
     /// <summary>The usual one for a name that nobody knows: it was mistyped in the settings file, or comes from a newer version.</summary>
     public static Scene Named(string name) => All.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Blind;

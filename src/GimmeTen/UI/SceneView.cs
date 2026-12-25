@@ -38,8 +38,8 @@ internal abstract class SceneView : Drawn, IScene
     public virtual Vector Shift => default;
     public virtual double WordsShown => 1;
 
-    /// <summary>The number that says how many are done: where its middle is and how high its digits are, in pixels.</summary>
-    internal (int Number, Point Middle, double High) Figure { get; private set; }
+    /// <summary>The number that says how many are done: where its middle is and how high its digits are, in pixels. Null while it is hidden.</summary>
+    internal (int Number, Point Middle, double High)? Figure { get; private set; }
 
     protected Moment Moment { get; private set; }
 
@@ -67,7 +67,7 @@ internal abstract class SceneView : Drawn, IScene
     public void Refresh(double dt)
     {
         if (Layout == null) return;
-        dt = Math.Min(dt, 1.0 / 30); // a slow frame must not make it jump
+        dt = Math.Min(dt, 0.05); // a slow frame must not make it jump
         if (_ask() is { } moment) Moment = moment;
         Say($"{Moment.Done} of {Moment.Target}");
 
@@ -113,6 +113,7 @@ internal abstract class SceneView : Drawn, IScene
 
     private void Draw()
     {
+        Figure = null;
         using var d = _drawing.RenderOpen();
         if (!IsGone) Draw(d, Layout!);
     }
@@ -122,6 +123,14 @@ internal abstract class SceneView : Drawn, IScene
     {
         Figure = (number, new Point(x, y), high);
         d.Number(colour, number, x, y, high, opacity);
+    }
+
+    /// <summary>Around the picture. It lights up when the person can start.</summary>
+    protected void Frame(DrawingContext d, Places places, Rgb unlit)
+    {
+        double around = Math.Round(9 * places.Scale);
+        var picture = places.Picture;
+        d.Box(Rgb.Mix(unlit, Look.Theme.Sky.Day.High, Framed), picture.X - around, picture.Y - around, picture.Width + 2 * around, picture.Height + 2 * around, 12 * places.Scale);
     }
 
     protected override int VisualChildrenCount => 1;
