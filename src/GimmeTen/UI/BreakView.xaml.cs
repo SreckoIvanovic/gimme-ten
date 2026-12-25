@@ -55,7 +55,8 @@ internal partial class BreakView : UserControl
     public void Refresh(double skipping)
     {
         var phase = _session.Phase;
-        bool countdown = phase == BreakPhase.Countdown, over = phase is BreakPhase.Done or BreakPhase.Over;
+        if (phase == BreakPhase.Over) return; // it goes up as it is, whether all of it was done or not
+        bool countdown = phase == BreakPhase.Countdown, finished = _session.IsFinished;
 
         Camera.Ready = _session.InPlace;
         Blind.FramesPicture = ShowsPicture && _session.InPlace && _session.Count == 0; // after that the number is all that matters
@@ -74,15 +75,15 @@ internal partial class BreakView : UserControl
             : countdown && _session.Problem == CameraProblem.Denied ? Texts.CameraSettings : null;
         if (action != null) Action.Content = action;
         Set(Action, action != null);
-        Set(Words, !over);
+        Set(Words, !finished);
 
         SkipSlots.Lit = skipping * SkipSlots.Count;
-        Set(Skip, !over);
+        Set(Skip, !finished);
         // The whole blind is full of light now, so the last words are on the rail.
         LastWords.Text = _doneToday is { } today ? Texts.Done(today + 1) : Texts.TryDone;
-        Set(LastWords, _session.IsFinished);
+        Set(LastWords, finished);
 
-        string say = _session.IsFinished ? LastWords.Text : over ? "" : Texts.Aloud(hint, reason);
+        string say = finished ? LastWords.Text : Texts.Aloud(hint, reason);
         if (!IsLoaded || say == _said) return;
         _said = say;
         Narration.Say(this, say);

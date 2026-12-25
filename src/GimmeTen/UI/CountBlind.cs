@@ -39,16 +39,17 @@ internal sealed class CountBlind : Blind
     public void Refresh(double dt)
     {
         if (Grid is not { } grid || Layout is not { } layout) return;
-        bool finished = _session.IsFinished;
-        var (number, depth) = _session.Shown;
-        _number.Number = number;
-        _number.Depth = depth;
-        if (finished || depth >= 1) _number.Light = 1;
-        else if (_session.Phase is BreakPhase.Starting or BreakPhase.Framing) _number.Light = Waiting;
-        else if (_session.Phase != BreakPhase.Over) _number.Light = Standing; // skipped: it goes up as it is
+        if (_session.Phase != BreakPhase.Over) // once it is over, it goes up as it is
+        {
+            var (number, depth) = _session.Shown;
+            _number.Number = number;
+            _number.Depth = depth;
+            _number.Light = _session.IsFinished || depth >= 1 ? 1 : _session.Phase is BreakPhase.Starting or BreakPhase.Framing ? Waiting : Standing;
+            Say($"{number} of {_session.Target}");
+        }
         _number.Step(dt);
 
-        bool open = finished || !IsDown;
+        bool open = _session.IsFinished || !IsDown;
         if (!Motion.On) (_open, _frame) = (open ? 1 : 0, FramesPicture ? 1 : 0);
         else
         {
@@ -61,6 +62,5 @@ internal sealed class CountBlind : Blind
         if (_frame > 0.01) Light.Surround(layout.Picture, _frame);
         Light.Open(_open, Open);
         Shine();
-        Say($"{number} of {_session.Target}");
     }
 }

@@ -148,6 +148,28 @@ public class LookTests : TempFolder
         Assert.Equal(1, Lit(end.Blind));
     });
 
+    /// <summary>Nothing disappears or changes at the moment when somebody has held Esc for long enough.</summary>
+    [Theory]
+    [InlineData("busy")]
+    [InlineData("counting")]
+    [InlineData("no-face")]
+    public Task A_skipped_break_goes_up_as_it_is(string state) => Ui.Run(() =>
+    {
+        var stage = States[state]();
+        var view = Show(stage, true, 960, 540, 1, skipping: 1);
+        var before = Ui.Draw(view, $"skip-{state}-before", 1);
+
+        stage.Session.Skip();
+        for (int i = 0; i < 30; i++)
+        {
+            view.Refresh(1);
+            view.Blind.Refresh(1 / 60.0);
+        }
+
+        Assert.Equal(BreakPhase.Over, stage.Session.Phase);
+        Assert.Equal(before, Ui.Draw(view, $"skip-{state}-after", 1));
+    });
+
     [Fact]
     public Task The_other_screens_show_the_number() => Ui.Run(() =>
     {
