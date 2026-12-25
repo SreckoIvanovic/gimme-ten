@@ -4,12 +4,21 @@ public class ToneTests
 {
     private static short[] Samples(byte[] wav) => [.. Enumerable.Range(0, (wav.Length - 44) / 2).Select(i => BitConverter.ToInt16(wav, 44 + i * 2))];
 
-    public static TheoryData<byte[]> All => [Tone.Ready(), Tone.Done(), Tone.Count(1, 10), Tone.Count(20, 20), Tone.Count(1, 1)];
-
     [Theory]
-    [MemberData(nameof(All))]
-    public void Sounds_are_valid_and_neither_crackle_nor_click(byte[] wav)
+    [InlineData("ready")]
+    [InlineData("done")]
+    [InlineData("1 of 10")]
+    [InlineData("20 of 20")]
+    [InlineData("1 of 1")]
+    public void Sounds_are_valid_and_neither_crackle_nor_click(string sound)
     {
+        // By name: sounds that begin alike are the same test to xUnit, and it leaves out all but one of them.
+        byte[] wav = sound switch
+        {
+            "ready" => Tone.Ready(),
+            "done" => Tone.Done(),
+            _ => sound.Split(" of ") is [var number, var total] ? Tone.Count(int.Parse(number), int.Parse(total)) : throw new ArgumentException(sound),
+        };
         Assert.Equal("RIFF"u8.ToArray(), wav[..4]);
         Assert.Equal(wav.Length - 8, BitConverter.ToInt32(wav, 4));
         Assert.Equal(wav.Length - 44, BitConverter.ToInt32(wav, 40));
