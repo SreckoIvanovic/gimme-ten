@@ -9,7 +9,7 @@ if (-not $env:CI) { throw 'This would type and click on whatever is open.' }
 . "$PSScriptRoot/checks.ps1"
 $Exe = Resolve-Path $Exe
 Add-Type @'
-using System; using System.Runtime.InteropServices; using System.Text;
+using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text; using System.Threading;
 public static class Hands
 {
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, int flags, IntPtr extra);
@@ -40,18 +40,41 @@ public static class Hands
     public struct Input { public int Kind; public Touch Touch; }
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr CreateSyntheticPointerDevice(int kind, uint fingers, int look);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectSyntheticPointerInput(IntPtr device, [In] Input[] input, uint count);
+    private const int Touching = 2;
     private static IntPtr screen;
-    /// <summary>One finger: 0x10006 puts it down, 0x20006 keeps it there and 0x40000 lifts it.</summary>
-    public static void Finger(int x, int y, int flags)
+    private static Thread finger;
+    private static volatile bool lifted;
+    private static Exception problem;
+
+    /// <summary>From now on this computer has a touch screen.</summary>
+    public static void AddTouchScreen()
     {
-        const int Touching = 2;
-        if (screen == IntPtr.Zero) screen = CreateSyntheticPointerDevice(Touching, 1, 1);
-        if (screen == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+        screen = CreateSyntheticPointerDevice(Touching, 1, 1);
+        if (screen == IntPtr.Zero) throw new Win32Exception();
+    }
+    private static void Touches(int x, int y, int flags)
+    {
         var touch = new Touch { Pointer = new Pointer { Kind = Touching, Flags = flags, Pixel = new Point { X = x, Y = y } }, Mask = 1 };
         touch.Contact = new Area { Left = x - 4, Top = y - 4, Right = x + 4, Bottom = y + 4 };
-        if (!InjectSyntheticPointerInput(screen, new[] { new Input { Kind = Touching, Touch = touch } }, 1))
-            throw new System.ComponentModel.Win32Exception();
+        if (!InjectSyntheticPointerInput(screen, new[] { new Input { Kind = Touching, Touch = touch } }, 1)) throw new Win32Exception();
     }
+    /// <summary>A finger that stays where it is. Windows forgets one that doesn't keep saying that it is still there.</summary>
+    public static void Press(int x, int y)
+    {
+        lifted = false;
+        Touches(x, y, 0x10006); // down
+        finger = new Thread(() =>
+        {
+            try
+            {
+                while (!lifted) { Thread.Sleep(20); Touches(x, y, 0x20006); } // still there
+                Touches(x, y, 0x40000); // up
+            }
+            catch (Exception ex) { problem = ex; }
+        });
+        finger.Start();
+    }
+    public static void Lift() { lifted = true; finger.Join(); if (problem != null) throw problem; }
 }
 '@
 
@@ -148,12 +171,18 @@ try {
         [Hands]::Mouse($x, $y, $true)
         try { Wait-Skip { } 'out-mouse' } finally { [Hands]::Mouse($x, $y, $false) }
     }
+    # Windows for servers doesn't care about fingers until this service runs. Everybody else has it running.
+    foreach ($service in Get-Service TabletInputService, TextInputManagementService -ErrorAction SilentlyContinue) {
+        "$($service.Name): $($service.Status), $($service.StartType)"
+        if ($service.Status -ne 'Running') { $service | Set-Service -StartupType Manual -PassThru | Start-Service }
+    }
+    [Hands]::AddTouchScreen()
     Invoke-Break 'a finger' 'Skipped' {
         Wait-Log 'Keyboard taken' 15
         Wait-Seconds 2
         $x, $y = Get-Place 'Hold Esc to skip'
-        [Hands]::Finger($x, $y, 0x10006)
-        try { Wait-Skip { [Hands]::Finger($x, $y, 0x20006) } 'out-finger' } finally { [Hands]::Finger($x, $y, 0x40000) }
+        [Hands]::Press($x, $y)
+        try { Wait-Skip { } 'out-finger' } finally { [Hands]::Lift() }
     }
     Invoke-Break 'nobody in the picture, so without the camera' 'OnHonor, 3 squats' -Camera '--no-camera=nobody' {
         Wait-Log 'Keyboard taken' 15
