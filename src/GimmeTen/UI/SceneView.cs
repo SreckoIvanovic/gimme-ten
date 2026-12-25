@@ -126,11 +126,19 @@ internal abstract class SceneView : Drawn, IScene
     }
 
     /// <summary>Around the picture. It lights up when the person can start.</summary>
-    protected void Frame(DrawingContext d, Places places, Rgb unlit)
+    /// <param name="lit">Null: the light of this scene.</param>
+    /// <param name="edge">On a bright wall the light needs something dark around it.</param>
+    protected void Frame(DrawingContext d, Places places, Rgb unlit, Rgb? lit = null, Rgb? edge = null)
     {
-        double around = Math.Round(9 * places.Scale);
-        var picture = places.Picture;
-        d.Box(Rgb.Mix(unlit, Look.Theme.Sky.Day.High, Framed), picture.X - around, picture.Y - around, picture.Width + 2 * around, picture.Height + 2 * around, 12 * places.Scale);
+        if (edge is { } dark) Around(14, dark);
+        Around(9, Rgb.Mix(unlit, lit ?? Look.Theme.Sky.Day.High, Framed));
+
+        void Around(double wide, Rgb colour)
+        {
+            wide = Math.Round(wide * places.Scale);
+            var picture = places.Picture;
+            d.Box(colour, picture.X - wide, picture.Y - wide, picture.Width + 2 * wide, picture.Height + 2 * wide, wide + 3 * places.Scale);
+        }
     }
 
     protected override int VisualChildrenCount => 1;

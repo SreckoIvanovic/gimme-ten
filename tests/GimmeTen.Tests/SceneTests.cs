@@ -70,7 +70,7 @@ public class SceneTests : TempFolder
                         {
                             bool draw = Ui.Folder != null && (state is "no-face" or "counting" or "busy") && (camera || state == "busy");
                             var view = LookTests.Show(LookTests.States[state](), camera, width, height, scale, frames: draw ? 90 : 1);
-                            if (draw) Ui.Draw(view, $"scene-{name}-{width}x{height}-{text * 100}-{state}", scale);
+                            if (draw) Ui.Draw(view, $"scene-{name}-{width}x{height}-{text * 100}-{state}{(camera ? "" : "-alone")}", scale);
                             LookTests.Fits(view, $"{state}, {width} x {height}, letters {text}");
                         }
             }, text);

@@ -44,8 +44,19 @@ public static class Scenes
         },
     };
 
+    /// <summary>A pale wall, and rubber as red as it gets.</summary>
+    public static readonly Scene Balloon = new("Balloon", "A balloon, and you are the pump until it bursts")
+    {
+        Begins = "The balloon needs you", Follow = "Squat along with the pump.",
+        Theme = new("Balloon", "Pale green and a red balloon", Weave.Slots, new Sky(new Daylight(0xCF3427, 0xC0291E)))
+        {
+            Slat = 0xD6ECE7, SlatShade = (0xE2F3EF, 0xCDE6E0), Rail = 0xBCDDD6, RailHigh = 0xCDE7E1, Room = 0xB4D6CF, Empty = 0x7FAFA6,
+            Chalk = 0x10302F, Haze = 0x365754, Outline = 0x4F736E, OnLight = 0xFFFFFF, Picked = 0xA6D2C9, Marks = (0xFFFFFF, 0xFFD45E), Spill = 0.4,
+        },
+    };
+
     /// <summary>In the order in which they are offered.</summary>
-    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift, Sun];
+    public static IReadOnlyList<Scene> All { get; } = [Blind, Lift, Sun, Balloon];
 
     /// <summary>The usual one for a name that nobody knows: it was mistyped in the settings file, or comes from a newer version.</summary>
     public static Scene Named(string name) => All.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Blind;

@@ -35,7 +35,15 @@ internal static class Ui
     });
 
     /// <summary>On a thread that can have a user interface.</summary>
-    public static Task Run(Action action) => Thread.Value.InvokeAsync(action).Task;
+    public static async Task Run(Action action)
+    {
+        await Thread.Value.InvokeAsync(action);
+        while (Saving.TryTake(out var picture)) await picture;
+    }
+
+    // To write a picture takes much longer than to draw it.
+    private static readonly System.Collections.Concurrent.ConcurrentBag<Task> Saving = [];
+    private static readonly SemaphoreSlim AtOnce = new(6);
 
     /// <summary>As if somebody had chosen these in Windows.</summary>
     public static Task RunWith(ContrastTheme? theme, double textScale, Action action) => Run(() =>
@@ -118,15 +126,25 @@ internal static class Ui
         int width = (int)Math.Round(element.ActualWidth * scale), height = (int)Math.Round(element.ActualHeight * scale);
         var picture = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(element);
+        var pixels = new byte[width * height * 4];
+        picture.CopyPixels(pixels, width * 4, 0);
         if (Folder != null)
         {
             Directory.CreateDirectory(Folder);
-            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
-            using var file = File.Create(Path.Combine(Folder, name + ".png"));
-            png.Save(file);
+            var copy = BitmapSource.Create(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32, null, pixels, width * 4);
+            copy.Freeze();
+            AtOnce.Wait();
+            Saving.Add(Task.Run(() =>
+            {
+                try
+                {
+                    var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(copy) } };
+                    using var file = File.Create(Path.Combine(Folder, name + ".png"));
+                    png.Save(file);
+                }
+                finally { AtOnce.Release(); }
+            }));
         }
-        var pixels = new byte[width * height * 4];
-        picture.CopyPixels(pixels, width * 4, 0);
         return pixels;
     }
 
