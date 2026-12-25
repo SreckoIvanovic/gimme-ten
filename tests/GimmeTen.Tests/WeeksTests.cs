@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -78,10 +79,15 @@ public class WeeksTests : TempFolder
     }
 
     /// <summary>The settings as they are on this day, laid out.</summary>
-    private (SettingsWindow Window, FrameworkElement Inside) Open(StatsStore stats, double scale = 1)
+    /// <param name="region">Where the computer is. That says with which day a week begins.</param>
+    private (SettingsWindow Window, FrameworkElement Inside) Open(StatsStore stats, double scale = 1, string region = "bs-Latn-BA")
     {
         SettingsWindow.AskNow = () => Thursday.ToDateTime(new TimeOnly(15, 0));
-        var window = new SettingsWindow(new SettingsStore(Path.Combine(Folder, "settings.json")), stats);
+        var here = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(region);
+        SettingsWindow window;
+        try { window = new SettingsWindow(new SettingsStore(Path.Combine(Folder, "settings.json")), stats); }
+        finally { CultureInfo.CurrentCulture = here; }
         var inside = Ui.Inside(window);
         var size = Ui.Measure(inside, new Size(1536, 816), scale);
         Ui.Fit(inside, (int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale), scale);
@@ -157,14 +163,17 @@ public class WeeksTests : TempFolder
         Assert.Equal((0, Weeks.Days - 1), (recent.DayAt(0), recent.DayAt(recent.ActualWidth)));
     });
 
-    [Fact]
-    public Task The_sums_are_below_their_weeks_and_can_be_heard() => Ui.Run(() =>
+    [Theory]
+    [InlineData("bs-Latn-BA", "30 Nov - 6 Dec", "7 - 13 Dec")]
+    [InlineData("en-US", "29 Nov - 5 Dec", "6 - 12 Dec")]
+    [InlineData("ar-EG", "28 Nov - 4 Dec", "5 - 11 Dec")]
+    public Task The_sums_are_below_their_weeks_and_can_be_heard(string region, string first, string second) => Ui.Run(() =>
     {
-        var (window, _) = Open(Stats((Thursday, 10), (Thursday.AddDays(-7), 30), (Thursday.AddDays(-20), 40)));
+        var (window, _) = Open(Stats((Thursday, 10), (Thursday.AddDays(-7), 30), (Thursday.AddDays(-20), 40)), region: region);
 
         var sums = window.WeekSums.Children.Cast<TextBlock>().ToArray();
-        Assert.Equal(["30 Nov - 6 Dec  40", "7 - 13 Dec  0", "Last week  30", "This week  10"], sums.Select(t => string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text))));
-        Assert.Equal("Squats per day. This week: 10. Last week: 30. 7 - 13 Dec: 0. 30 Nov - 6 Dec: 40", AutomationProperties.GetName(window.Recent));
+        Assert.Equal([$"{first}  40", $"{second}  0", "Last week  30", "This week  10"], sums.Select(t => string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text))));
+        Assert.Equal($"Squats per day. This week: 10. Last week: 30. {second}: 0. {first}: 40", AutomationProperties.GetName(window.Recent));
         foreach (var (sum, week) in sums.Select((s, i) => (s, i)))
         {
             double left = sum.TransformToVisual(window.Recent).Transform(new Point()).X;
