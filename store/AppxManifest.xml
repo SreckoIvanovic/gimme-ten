@@ -6,9 +6,10 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap desktop rescap">
+  IgnorableNamespaces="uap uap7 desktop rescap">
 
   <Identity
     Name="SreckoIvanovic.GimmeTen"
@@ -52,6 +53,7 @@
   <!-- There is no internetClient, because the app never goes online. -->
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <uap7:Capability Name="globalMediaControl" /> <!-- to pause a video during a break -->
     <DeviceCapability Name="webcam" />
   </Capabilities>
 </Package>

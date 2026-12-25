@@ -20,6 +20,7 @@ internal sealed class AppController : IDisposable
     private readonly BreakScheduler _scheduler;
     private readonly ActivityMonitor _activity = new();
     private readonly BusyDetector _busy;
+    private readonly Videos _videos = new();
     private readonly TrayIcon _tray = new(AutoStart.IsOnAsync);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
@@ -173,6 +174,8 @@ internal sealed class AppController : IDisposable
             _break = null;
             _scheduler.BreakEnded();
             if (count) _stats.Record(result.Outcome, result.Squats, DateTime.Now);
+            if (result.Outcome is BreakOutcome.Interrupted or BreakOutcome.TimedOut) _videos.LeavePaused(); // nobody is there to watch
+            else _ = _videos.GoOn();
             if (result.Outcome == BreakOutcome.Completed && result.Camera.Length > 0 && result.Camera != _settings.Current.LastGoodCamera)
                 _settings.Change(s => s.LastGoodCamera = result.Camera);
             ShowState();
@@ -180,6 +183,7 @@ internal sealed class AppController : IDisposable
             await run.CameraOff;
             if (_break == null) NativeMethods.GiveMemoryBack();
         };
+        if (_busy.Watching && !_options.Mute) _ = _videos.Pause(); // music alone goes on
         run.Start();
         ShowState();
     }

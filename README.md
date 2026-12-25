@@ -34,6 +34,7 @@ comes down like a blind, you do ten squats, and it goes back up.
   The menu says which program it is waiting for. Some never let go of the microphone, so you can tell it not to wait for one again.
 - **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already. Watching a
   lecture without touching anything is not: the break then comes with your next touch.
+- **Pauses what you watch.** If a video is playing when the cover comes down, it waits and goes on after the break. Music just goes on.
 - **Always a way out.** Hold `Esc` for three seconds, in any situation. Nothing is locked: Alt+Tab and the Task Manager keep working.
 - **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor. The
   number squats ahead of you at an easy pace.
@@ -110,8 +111,9 @@ exactly what the counter saw, so it helps a lot in an [issue](https://github.com
   answers what to do, so hours of work are tested in milliseconds.
 - **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/AudioSessions.cs)) or the camera
   ([sensor activity](src/GimmeTen/Services/CameraWatch.cs)) at the moment. It opens neither of them for that.
-- **Videos in a window:** a player or a browser doesn't let the screen turn off while there is sound. That is how the app knows that you
-  are watching and not away.
+- **Videos:** a player or a browser doesn't let the screen turn off while there is sound. That is how the app knows that you are watching
+  and not away. [Pausing](src/GimmeTen/Services/Videos.cs) works like with the media keys: Windows passes it on to every player that
+  listens to them.
 - **The keyboard:** the cover takes it within a fraction of a second, so what you were typing doesn't end up in the app underneath.
 - **If something goes wrong:** the break ends at once, and the cover goes away. If the app hangs, a watchdog on its own thread closes it after
   ten seconds, and the cover with it. Then the app starts again, but if it hangs once more, it stays closed. No break takes longer than

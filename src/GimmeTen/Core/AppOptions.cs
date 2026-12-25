@@ -21,6 +21,7 @@ public sealed record AppOptions
     public FakeCamera? NoCamera { get; init; }
     /// <summary>Opens the window for trying out the camera.</summary>
     public bool CameraCheck { get; init; }
+    /// <summary>Leaves the speakers alone: no sounds, and whatever others play goes on during a break.</summary>
     public bool Mute { get; init; }
     /// <summary>Freezes the app in the middle of a break, to see that the cover goes away anyway.</summary>
     public bool Hang { get; init; }
