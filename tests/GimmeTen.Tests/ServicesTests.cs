@@ -1,6 +1,7 @@
 using GimmeTen.Camera;
 using GimmeTen.Services;
 using GimmeTen.UI;
+using Microsoft.Win32;
 
 namespace GimmeTen.Tests;
 
@@ -77,9 +78,47 @@ public class BusyDetectorTests
     public Task Asking_the_real_Windows_never_throws() => new BusyDetector().Look();
 }
 
-public class AutoStartTests
+public sealed class AutoStartTests : IDisposable
 {
     private const string Program = @"C:\Apps\GimmeTen.exe";
+
+    // Stands in for HKEY_CURRENT_USER, so that nothing here changes what starts with this computer.
+    private readonly string _path = @"Software\GimmeTen-test-" + Guid.NewGuid();
+    private readonly RegistryKey _user;
+
+    public AutoStartTests() => _user = Registry.CurrentUser.CreateSubKey(_path);
+
+    public void Dispose()
+    {
+        _user.Dispose();
+        Registry.CurrentUser.DeleteSubKeyTree(_path);
+    }
+
+    [Fact]
+    public void Switching_off_leaves_nothing_behind()
+    {
+        AutoStart.Write(_user, Program, on: true);
+        Assert.True(AutoStart.Read(_user, Program));
+
+        AutoStart.Write(_user, Program, on: false);
+
+        Assert.False(AutoStart.Read(_user, Program));
+        using var run = _user.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")!;
+        Assert.Empty(run.GetValueNames());
+    }
+
+    [Fact]
+    public void Switching_on_here_counts_more_than_an_old_no_in_Task_Manager()
+    {
+        AutoStart.Write(_user, Program, on: true);
+        using (var list = _user.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"))
+            list.SetValue("GimmeTen", new byte[] { 3, 0, 0, 0 });
+        Assert.False(AutoStart.Read(_user, Program));
+
+        AutoStart.Write(_user, Program, on: true);
+
+        Assert.True(AutoStart.Read(_user, Program));
+    }
 
     [Theory]
     [InlineData("\"C:\\Apps\\GimmeTen.exe\"", null, true)]

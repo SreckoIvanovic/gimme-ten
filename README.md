@@ -54,6 +54,7 @@ The app lives next to the clock. Its icon is a small window, and the blind in it
 | Start a break right away | Right-click the icon, **Start now** |
 | Get out of a break | Hold `Esc` for three seconds, or hold the button at the bottom |
 | Leave me alone for a while | Right-click the icon, **Pause for 1 hour** or **Pause until tomorrow** |
+| Turn it off completely | Right-click the icon, **Quit and stay off**. It doesn't come back until you start it yourself |
 | Settings | Double-click the icon, or start the app again |
 
 For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. One metre is enough too, if the screen is

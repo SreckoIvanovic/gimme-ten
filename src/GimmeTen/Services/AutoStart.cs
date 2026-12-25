@@ -22,15 +22,29 @@ internal static class AutoStart
                 var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
                 return task.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
             }
-            using var run = Registry.CurrentUser.OpenSubKey(RunKey);
-            using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey);
-            return IsOn(run?.GetValue(Name) as string, approved?.GetValue(Name) as byte[], Environment.ProcessPath);
+            return Read(Registry.CurrentUser, Environment.ProcessPath);
         }
         catch (Exception ex)
         {
             Log.Write("Start with Windows: " + ex.Message);
             return false;
         }
+    }
+
+    /// <param name="user">HKEY_CURRENT_USER, or something that stands in for it in a test.</param>
+    internal static bool Read(RegistryKey user, string? program)
+    {
+        using var run = user.OpenSubKey(RunKey);
+        using var approved = user.OpenSubKey(ApprovedKey);
+        return IsOn(run?.GetValue(Name) as string, approved?.GetValue(Name) as byte[], program);
+    }
+
+    internal static void Write(RegistryKey user, string? program, bool on)
+    {
+        using var run = user.CreateSubKey(RunKey);
+        if (on) run.SetValue(Name, $"\"{program}\""); else run.DeleteValue(Name, false);
+        using var approved = user.OpenSubKey(ApprovedKey, writable: true);
+        approved?.DeleteValue(Name, false);
     }
 
     /// <param name="approved">Task Manager's own list: an odd first byte means switched off there.</param>
@@ -48,13 +62,7 @@ internal static class AutoStart
                 var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
                 if (on) await task.RequestEnableAsync(); else task.Disable();
             }
-            else
-            {
-                using var run = Registry.CurrentUser.CreateSubKey(RunKey);
-                if (on) run.SetValue(Name, $"\"{Environment.ProcessPath}\""); else run.DeleteValue(Name, false);
-                using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
-                approved?.DeleteValue(Name, false);
-            }
+            else Write(Registry.CurrentUser, Environment.ProcessPath, on);
         }
         catch (Exception ex) { Log.Write("Start with Windows: " + ex.Message); }
         bool now = await IsOnAsync();

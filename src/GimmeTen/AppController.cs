@@ -19,7 +19,7 @@ internal sealed class AppController : IDisposable
     private readonly BreakScheduler _scheduler;
     private readonly ActivityMonitor _activity = new();
     private readonly BusyDetector _busy = new();
-    private readonly TrayIcon _tray = new();
+    private readonly TrayIcon _tray = new(AutoStart.IsOnAsync);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private BreakController? _break;
@@ -46,6 +46,11 @@ internal sealed class AppController : IDisposable
         _tray.PauseUntilTomorrowWanted += () => PauseUntil(Tomorrow(DateTime.Now));
         _tray.ResumeWanted += () => PauseUntil(null);
         _tray.QuitWanted += () => Application.Current.Shutdown();
+        _tray.StayOffWanted += async () =>
+        {
+            await AutoStart.SetAsync(false);
+            Application.Current.Shutdown();
+        };
     }
 
     public bool OnBreak => _break != null;

@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using System.Reflection;
+using GimmeTen.UI;
+using Forms = System.Windows.Forms;
+
+namespace GimmeTen.Tests;
+
+/// <summary>The menu next to the clock, opened without ever showing up on the screen.</summary>
+public class TrayMenuTests
+{
+    private static TrayIcon Open(TrayIcon tray)
+    {
+        typeof(Forms.ToolStripDropDown).GetMethod("OnOpening", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(tray.Menu, [new CancelEventArgs()]);
+        return tray;
+    }
+
+    private static Forms.ToolStripMenuItem[] Items(TrayIcon tray) => [.. tray.Menu.Items.OfType<Forms.ToolStripMenuItem>().Where(i => i.Available)];
+
+    [Theory]
+    [InlineData(true, "Quit until Windows starts again, Quit and stay off")]
+    [InlineData(false, "Quit")]
+    public Task Says_how_long_quitting_lasts(bool startsWithWindows, string expected) => Ui.Run(() =>
+    {
+        using var tray = Open(new TrayIcon(() => Task.FromResult(startsWithWindows)));
+
+        Assert.Equal(expected, string.Join(", ", Items(tray).Select(i => i.Text!).Where(text => text.StartsWith("Quit"))));
+    });
+
+    [Fact]
+    public Task Asks_again_every_time_it_opens() => Ui.Run(() =>
+    {
+        bool startsWithWindows = true;
+        using var tray = Open(new TrayIcon(() => Task.FromResult(startsWithWindows)));
+        startsWithWindows = false; // switched off in the settings, or in Task Manager
+
+        Open(tray);
+
+        Assert.Equal("Quit", Items(tray)[^1].Text);
+    });
+
+    [Theory]
+    [InlineData("Quit until Windows starts again", "quit")]
+    [InlineData("Quit and stay off", "stay off")]
+    public Task Each_way_of_quitting_does_what_it_says(string item, string expected) => Ui.Run(() =>
+    {
+        var happened = new List<string>();
+        using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
+        tray.QuitWanted += () => happened.Add("quit");
+        tray.StayOffWanted += () => happened.Add("stay off");
+
+        Items(tray).Single(i => i.Text == item).PerformClick();
+
+        Assert.Equal([expected], happened);
+    });
+
+    [Fact]
+    public Task Every_text_fits() => Ui.Run(() =>
+    {
+        using var tray = Open(new TrayIcon(() => Task.FromResult(true)));
+        var menu = tray.Menu;
+        menu.Size = menu.GetPreferredSize(System.Drawing.Size.Empty);
+        using var picture = new System.Drawing.Bitmap(menu.Width, menu.Height);
+
+        menu.DrawToBitmap(picture, new System.Drawing.Rectangle(System.Drawing.Point.Empty, menu.Size));
+        Ui.Save(picture, "menu");
+
+        Assert.All(Items(tray), i => Assert.InRange(Forms.TextRenderer.MeasureText(i.Text, i.Font).Width, 1, i.ContentRectangle.Width));
+    });
+}

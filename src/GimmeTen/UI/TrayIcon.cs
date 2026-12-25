@@ -13,12 +13,13 @@ internal sealed record TrayState(string Status, double Part, bool Paused, bool C
 internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon = new();
-    private readonly ToolStripMenuItem _status, _start, _postpone, _hour, _tomorrow, _resume;
+    private readonly ToolStripMenuItem _status, _start, _postpone, _hour, _tomorrow, _resume, _quit, _stayOff;
     private (int Step, bool Paused, bool Light, int Size) _drawn = (-1, false, false, 0);
 
-    public event Action? StartWanted, PostponeWanted, PauseHourWanted, PauseUntilTomorrowWanted, ResumeWanted, SettingsWanted, QuitWanted;
+    public event Action? StartWanted, PostponeWanted, PauseHourWanted, PauseUntilTomorrowWanted, ResumeWanted, SettingsWanted, QuitWanted, StayOffWanted;
 
-    public TrayIcon()
+    /// <param name="startsWithWindows">Asked every time the menu opens, because it can be changed outside of the app.</param>
+    public TrayIcon(Func<Task<bool>> startsWithWindows)
     {
         var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, Font = new Font("Segoe UI", 9.75f), Padding = new Padding(4, 6, 4, 6) };
         ToolStripMenuItem Add(string text, Action? action)
@@ -39,11 +40,22 @@ internal sealed class TrayIcon : IDisposable
         _resume = Add("Resume", () => ResumeWanted?.Invoke());
         menu.Items.Add(new ToolStripSeparator());
         Add("Settings", () => SettingsWanted?.Invoke());
-        Add("Quit", () => QuitWanted?.Invoke());
+        _quit = Add("Quit", () => QuitWanted?.Invoke());
+        _stayOff = Add("Quit and stay off", () => StayOffWanted?.Invoke());
+        _stayOff.Visible = false;
+        menu.Opening += async (_, _) =>
+        {
+            // An app that starts with Windows comes back by itself, so the menu says how long each kind of quitting lasts.
+            bool comesBack = await startsWithWindows();
+            _quit.Text = comesBack ? "Quit until Windows starts again" : "Quit";
+            _stayOff.Visible = comesBack;
+        };
 
         _icon.ContextMenuStrip = menu;
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) SettingsWanted?.Invoke(); };
     }
+
+    internal ContextMenuStrip Menu => _icon.ContextMenuStrip!;
 
     public void Show(TrayState state)
     {
