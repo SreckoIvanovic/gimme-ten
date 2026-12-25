@@ -34,13 +34,18 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
     private TimeSpan _left = interval;      // time at the computer until the break
     private TimeSpan? _last, _lastBusy, _pausedUntil;
     private TimeSpan _away;                 // locked or asleep, without a stop
-    private TimeSpan _cardEnds;
+    private TimeSpan _cardEnds, _afterBusy;
     private bool _postponed, _busy;
 
     public SchedulerState State { get; private set; } = SchedulerState.Counting;
 
     /// <summary>Until the cover comes down, if nothing gets in the way.</summary>
-    public TimeSpan Left => State == SchedulerState.Card ? Max(_cardEnds - (_last ?? default), TimeSpan.Zero) : _left;
+    public TimeSpan Left => State switch
+    {
+        SchedulerState.Card => Max(_cardEnds - (_last ?? default), TimeSpan.Zero),
+        SchedulerState.Waiting => _left + _afterBusy,
+        _ => _left,
+    };
     public TimeSpan PauseLeft => _pausedUntil is { } until ? Max(until - (_last ?? default), TimeSpan.Zero) : TimeSpan.Zero;
     public TimeSpan Interval => _interval;
 
@@ -93,8 +98,9 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
         if (_left > CardTime) { State = SchedulerState.Counting; return SchedulerAction.None; }
 
         _left = CardTime;
-        bool wait = a.Locked || a.Busy || idle >= MaybeAway || (_lastBusy is { } ended && a.Now - ended < AfterBusy);
-        if (wait) { State = SchedulerState.Waiting; return SchedulerAction.None; }
+        bool held = a.Locked || a.Busy || idle >= MaybeAway; // nobody knows for how long
+        _afterBusy = !held && _lastBusy is { } ended ? Max(ended + AfterBusy - a.Now, TimeSpan.Zero) : TimeSpan.Zero;
+        if (held || _afterBusy > TimeSpan.Zero) { State = SchedulerState.Waiting; return SchedulerAction.None; }
         State = SchedulerState.Card;
         _cardEnds = a.Now + CardTime;
         return SchedulerAction.ShowCard;

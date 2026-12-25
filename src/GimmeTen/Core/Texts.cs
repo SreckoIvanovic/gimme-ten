@@ -76,7 +76,8 @@ internal static class Texts
     {
         SchedulerState.OnBreak => "On a break",
         SchedulerState.Paused => "Paused until " + (pausedUntil.Date == now.Date ? "" : "tomorrow, ") + pausedUntil.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-        SchedulerState.Waiting => reason is null ? "The break is waiting for you" : $"The break is waiting: {reason}",
+        SchedulerState.Waiting when reason != null => $"The break is waiting: {reason}",
+        SchedulerState.Waiting => left > BreakScheduler.CardTime ? "Next break in a minute" : "The break is waiting for you", // a call has just ended, or nobody is there
         _ when left < TimeSpan.FromSeconds(59.5) => "Next break in less than a minute",
         _ => $"Next break in {Math.Round(left.TotalMinutes):0} min",
     };

@@ -171,6 +171,23 @@ public class BreakSchedulerTests
     }
 
     [Fact]
+    public void Right_after_the_call_it_is_known_when_the_break_comes()
+    {
+        var desk = new Desk().Work(50, busy: true);
+        Assert.Equal(BreakScheduler.CardTime, desk.Scheduler.Left); // nobody knows how long that will take
+
+        desk.Work(0.25);
+
+        Assert.Equal(SchedulerState.Waiting, desk.Scheduler.State);
+        double expected = desk.Minute + desk.Scheduler.Left.TotalMinutes;
+        desk.Work(5, until: SchedulerAction.StartBreak);
+        At(expected, SchedulerAction.StartBreak, desk.Log[^1]);
+
+        desk = new Desk().Work(50, busy: true).Work(0.25).Lock(0.25);
+        Assert.Equal(BreakScheduler.CardTime, desk.Scheduler.Left); // now it's about the person again
+    }
+
+    [Fact]
     public void A_film_is_sitting_too_even_if_nothing_is_touched()
     {
         var desk = new Desk().Work(5).Away(110, busy: true).Away(1.1);

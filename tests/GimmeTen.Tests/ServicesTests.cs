@@ -328,7 +328,8 @@ public class TextsTests
         Assert.Equal("Next break in 1 min", Status(SchedulerState.Counting, 1));
         Assert.Equal("Next break in less than a minute", Status(SchedulerState.Card, 0.4));
         Assert.Equal("The break is waiting: Discord is using the microphone", Status(SchedulerState.Waiting, reason: "Discord is using the microphone"));
-        Assert.Equal("The break is waiting for you", Status(SchedulerState.Waiting));
+        Assert.Equal("The break is waiting for you", Status(SchedulerState.Waiting, 0.5));
+        Assert.Equal("Next break in a minute", Status(SchedulerState.Waiting, 1.5)); // a call has just ended
         Assert.Equal("Paused until 22:00", Status(SchedulerState.Paused, until: Now.AddHours(1)));
         Assert.Equal("Paused until tomorrow, 05:00", Status(SchedulerState.Paused, until: Now.AddHours(8)));
     }
