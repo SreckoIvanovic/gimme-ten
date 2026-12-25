@@ -1,0 +1,159 @@
+# The ways out of a break, taken like people take them: with Esc, with the mouse, with a finger, and without the camera. And where the
+# keys go that somebody presses while the cover comes down. The keys and the clicks are real, so this is only for the computers that
+# GitHub tests on.
+param(
+    [Parameter(Mandatory)][string]$Exe,
+    [string]$Pictures # a folder for pictures of the screen
+)
+if (-not $env:CI) { throw 'This would type and click on whatever is open.' }
+. "$PSScriptRoot/checks.ps1"
+$Exe = Resolve-Path $Exe
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Hands
+{
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, int flags, IntPtr extra);
+    [DllImport("user32.dll")] private static extern void mouse_event(int what, int x, int y, int data, IntPtr extra);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    public static void Key(byte key, bool down) { keybd_event(key, 0, down ? 0 : 2, IntPtr.Zero); }
+    public static void Mouse(int x, int y, bool down) { SetCursorPos(x, y); mouse_event(down ? 2 : 4, 0, 0, 0, IntPtr.Zero); }
+
+    public struct Point { public int X, Y; }
+    public struct Area { public int Left, Top, Right, Bottom; }
+    public struct Touch
+    {
+        public int Kind; public uint Id, Frame; public int Flags; public IntPtr Source, Target;
+        public Point Pixel, Himetric, RawPixel, RawHimetric;
+        public uint Time, History; public int Data; public uint Keys; public ulong Counter; public int Change;
+        public int TouchFlags, Mask; public Area Contact, RawContact; public uint Orientation, Pressure;
+    }
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool InitializeTouchInjection(uint fingers, int look);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool InjectTouchInput(uint fingers, [In] Touch[] touches);
+    public static void UseTouch() { if (!InitializeTouchInjection(1, 1)) throw new System.ComponentModel.Win32Exception(); }
+    /// <summary>One finger: 0x10006 puts it down, 0x20006 keeps it there and 0x40000 lifts it.</summary>
+    public static void Finger(int x, int y, int flags)
+    {
+        var touch = new Touch { Kind = 2, Flags = flags, Mask = 1, Pixel = new Point { X = x, Y = y } };
+        touch.Contact = new Area { Left = x - 4, Top = y - 4, Right = x + 4, Bottom = y + 4 };
+        if (!InjectTouchInput(1, new[] { touch })) throw new System.ComponentModel.Win32Exception();
+    }
+}
+'@
+
+# Another program, in which somebody is typing. It also shows an Esc, as "!".
+$other = Start-Process powershell.exe -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(@'
+Add-Type -AssemblyName System.Windows.Forms
+$form = New-Object Windows.Forms.Form -Property @{ Text = 'A letter'; Width = 700; Height = 400; StartPosition = 'CenterScreen'; KeyPreview = $true }
+$text = New-Object Windows.Forms.TextBox -Property @{ Multiline = $true; Dock = 'Fill'; AccessibleName = 'Text' }
+$form.Controls.Add($text)
+$form.add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $text.AppendText('!') } })
+[Windows.Forms.Application]::Run($form)
+'@)))
+$letter = Wait-Window $other 'A letter'
+function Get-Letter { (Find-Part $letter 'Text')[0].GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value }
+
+# Where the middle of something is on the cover.
+function Get-Place([string]$Name) {
+    $cover = Wait-Window $app 'Gimme Ten'
+    $part = @(Find-Part $cover $Name)
+    Assert ($part.Count -eq 1) "There is no '$Name' on the cover."
+    $area = $part[0].Current.BoundingRectangle
+    [int]($area.X + $area.Width / 2), [int]($area.Y + $area.Height / 2)
+}
+
+# A break of the finished app, and what somebody does in it.
+function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Act, [string]$Camera = '--no-camera') {
+    "--- $Name"
+    $script:data = New-Folder
+    $area = New-Object Native.Windows+Area
+    $null = [Native.Windows]::GetWindowRect($letter, [ref]$area)
+    foreach ($down in $true, $false) { [Hands]::Mouse(($area.Left + $area.Right) / 2, ($area.Top + $area.Bottom) / 2, $down) }
+    Wait-Until { [Hands]::GetForegroundWindow() -eq $letter } 10 'The other program is not in front.'
+    $before = Get-Letter
+    $app = Start-App '--demo', '--mute', $Camera
+    try {
+        . $Act
+        Assert ($app.WaitForExit(20000)) 'The break did not end.'
+        Assert ((Measure-Log "Break ended: $End") -eq 1) "The break did not end as '$End'."
+        Assert ($app.ExitCode -eq 0) "The app ended with code $($app.ExitCode)."
+        Assert ([Hands]::GetForegroundWindow() -eq $letter) 'The other program did not get the keyboard back.'
+        Assert (-not (Get-Letter).Contains('!')) 'It got an Esc that was meant for the break.'
+        'The other program has the keyboard again.'
+    }
+    finally {
+        if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() }
+        try { Show-Log } finally { Remove-Item $data -Recurse -Force }
+    }
+}
+
+# Holds something down until the break ends, and a moment longer. That has to take three seconds.
+function Wait-Skip([scriptblock]$Hold, [string]$Picture) {
+    $Meanwhile = $Hold
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Wait-Seconds 2
+    Save-Screen $Picture
+    Assert (-not (Measure-Log 'Break ended')) 'It ended too soon.'
+    Wait-Log 'Break ended: Skipped' 4
+    'Held for {0:0.0} s.' -f $clock.Elapsed.TotalSeconds
+    Wait-Seconds 1
+}
+
+$escape = 0x1B
+try {
+    Invoke-Break 'typing when the cover comes, and then Esc' 'Skipped' {
+        $typed = New-Object Collections.Generic.List[DateTime]
+        for ($after = 0; $after -lt 40 -and $typed.Count -lt 500; ) {
+            foreach ($down in $true, $false) { [Hands]::Key(0x58, $down) }
+            $typed.Add((Get-Date))
+            if (Measure-Log 'Keyboard taken') { $after++ }
+            Start-Sleep -Milliseconds 30
+        }
+        $begin, $taken = foreach ($line in 'Break: 3 squats', 'Keyboard taken') { [DateTime]::Parse((@(Get-Log $line)[0]).Substring(0, 23), [Globalization.CultureInfo]::InvariantCulture) }
+        $arrived = (Get-Letter).Length - $before.Length
+        $sooner, $until = foreach ($time in $begin, $taken) { @($typed | Where-Object { $_ -lt $time }).Count }
+        "$($typed.Count) letters: $sooner before the break and $($until - $sooner) until it had the keyboard. $arrived arrived."
+        Assert ($arrived -ge $sooner - 1) 'Even before the break not all of them arrived.'
+        Assert ($arrived -le $until + 1) 'Letters went into the program below the cover.'
+
+        '  Esc, but only for two seconds'
+        $Meanwhile = { [Hands]::Key($escape, $true) } # a key that is held down repeats itself
+        Wait-Seconds 2
+        $Meanwhile = { }
+        [Hands]::Key($escape, $false)
+        Wait-Seconds 1
+        Assert (-not (Measure-Log 'Break ended')) 'Two seconds were enough.'
+
+        '  Esc for as long as it takes'
+        try { Wait-Skip { [Hands]::Key($escape, $true) } 'out-escape' } finally { [Hands]::Key($escape, $false) }
+    }
+    Invoke-Break 'the mouse' 'Skipped' {
+        Wait-Log 'Keyboard taken' 15
+        Wait-Seconds 2
+        $x, $y = Get-Place 'Hold Esc to skip'
+        [Hands]::Mouse($x, $y, $true)
+        try { Wait-Skip { } 'out-mouse' } finally { [Hands]::Mouse($x, $y, $false) }
+    }
+    Invoke-Break 'a finger' 'Skipped' {
+        Wait-Log 'Keyboard taken' 15
+        Wait-Seconds 2
+        $x, $y = Get-Place 'Hold Esc to skip'
+        [Hands]::Finger($x, $y, 0x10006)
+        try { Wait-Skip { [Hands]::Finger($x, $y, 0x20006) } 'out-finger' } finally { [Hands]::Finger($x, $y, 0x40000) }
+    }
+    Invoke-Break 'nobody in the picture, so without the camera' 'OnHonor, 3 squats' -Camera '--no-camera=nobody' {
+        Wait-Log 'Keyboard taken' 15
+        Wait-Until { @(Find-Part (Wait-Window $app 'Gimme Ten') 'Do them without the camera').Count -eq 1 } 25 'The squats were not offered without the camera.'
+        Wait-Seconds 1
+        Save-Screen 'out-offer'
+        foreach ($key in 0x09, 0x0D) { # Tab and Enter
+            foreach ($down in $true, $false) { [Hands]::Key($key, $down) }
+            Wait-Seconds 0.5
+        }
+        Wait-Log 'Camera off' 3
+        Wait-Seconds 2
+        Save-Screen 'out-without-camera'
+        Wait-Log 'Break ended: OnHonor' 25
+    }
+}
+finally { Stop-Process -Id $other.Id -Force -ErrorAction SilentlyContinue }

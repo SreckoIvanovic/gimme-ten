@@ -68,9 +68,10 @@ function Save-Screen([string]$Name) {
     $graphics.Dispose(); $picture.Dispose()
 }
 
-# The camera stays off in all of them.
+# The camera stays off in all of them. Somebody may only say what happens instead, like --no-camera=nobody.
 function Start-App([string[]]$Switches) {
-    $app = Start-Process $Exe -ArgumentList ($Switches + '--no-camera', '--data', "`"$data`"") -PassThru
+    if (-not ($Switches -match '^--no-camera')) { $Switches += '--no-camera' }
+    $app = Start-Process $Exe -ArgumentList ($Switches + '--data', "`"$data`"") -PassThru
     $null = $app.Handle # without this there is no exit code later
     $app
 }
