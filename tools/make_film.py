@@ -17,5 +17,5 @@ frames = []
 for path in sorted(Path(sys.argv[1]).glob("movie-*.png")):
     picture = Image.open(path).convert("RGB")
     frames.append(picture.resize((width, round(picture.height * width / picture.width)), Image.LANCZOS))
-frames[0].save(out, save_all=True, append_images=frames[1:], duration=1000 // PER_SECOND, loop=0, quality=72, method=4)
+frames[0].save(out, save_all=True, append_images=frames[1:], duration=1000 // PER_SECOND, loop=0, quality=84, method=4)
 print(f"{out}: {len(frames)} frames, {out.stat().st_size / 1e6:.1f} MB")

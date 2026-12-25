@@ -19,7 +19,7 @@
 
 ---
 
-> **Work in progress.** Everything below is built, and the first breaks in front of a real camera went well. So far that was one
+> **Work in progress.** Everything below is built, and the first tries in front of a real camera went well. So far that was one
 > person and one laptop. A few days of everyday use come next, so there is nothing to download yet.
 
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
@@ -36,7 +36,8 @@ comes down like a blind, you do ten squats, and it goes back up.
   number squats ahead of you at an easy pace.
 - **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
   no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
-- **Readable from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a screen reader.
+- **Made to be read from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a
+  screen reader.
 - **Real daylight, almost.** The light behind the blind has the colour of the hour: cold at night, white at noon, orange in the evening.
 
 | The card | Settings |
