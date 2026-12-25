@@ -15,15 +15,22 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <StackPanel x:Name="Rows" Width="546">
-                <Border Style="{StaticResource Row}" Padding="24,14">
-                    <StackPanel>
-                        <TextBlock x:Name="TodayText" FontSize="24" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="WeekText" Style="{StaticResource Small}" FontSize="15"/>
+            <!-- What was done. The weeks are next to today, or below it when the window is narrow. -->
+            <Border x:Name="Head" Style="{StaticResource Row}" Padding="24,10" MinHeight="80">
+                <DockPanel>
+                    <StackPanel x:Name="Overview" Width="498">
+                        <ui:WeekView x:Name="Recent" Height="40"/>
+                        <UniformGrid x:Name="WeekSums" Rows="1"/>
                     </StackPanel>
-                </Border>
-
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TodayText" FontSize="24" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="WeeksText" Style="{StaticResource Small}" FontSize="15" TextWrapping="NoWrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <StackPanel x:Name="Rows" Grid.Row="1" Width="546">
                 <Border Style="{StaticResource Row}">
                     <DockPanel LastChildFill="False">
                         <TextBlock x:Name="IntervalLabel" Text="Minutes between breaks" VerticalAlignment="Center"/>
@@ -91,7 +98,7 @@
             </StackPanel>
             <!-- On the right, or between the two when the screen is too narrow for that. -->
             <ui:ThemePicker x:Name="ThemePicker" Picked="Theme_Picked"/>
-            <Border Grid.Row="2" Style="{StaticResource RailBar}">
+            <Border Grid.Row="3" Style="{StaticResource RailBar}">
                 <DockPanel LastChildFill="False">
                     <TextBlock x:Name="VersionText" Style="{StaticResource Small}" Margin="0" VerticalAlignment="Center"/>
                     <Button x:Name="TryButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="_Try 3 squats" Click="Try_Click"/>

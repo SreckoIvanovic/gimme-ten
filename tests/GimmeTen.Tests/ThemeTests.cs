@@ -239,7 +239,8 @@ public class ThemeTests : TempFolder
         Assert.InRange(inside.ActualWidth, 546 * text - 1, 1536);
         var picker = new Rect(window.ThemePicker.TranslatePoint(new Point(), window.All), window.ThemePicker.RenderSize);
         Assert.Equal(beside ? 548 : 0, picker.X, 0.5);
-        Assert.Equal(beside ? 0 : window.Rows.ActualHeight, picker.Y, 0.5);
+        double below = window.Head.ActualHeight + window.Head.Margin.Bottom; // what was done is above both
+        Assert.Equal(beside ? below : below + window.Rows.ActualHeight, picker.Y, 0.5);
         Assert.All(Samples(window), s =>
         {
             var sample = new Rect(s.TranslatePoint(new Point(), window.All), s.RenderSize);

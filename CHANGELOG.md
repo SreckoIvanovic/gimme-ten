@@ -14,4 +14,5 @@ The first version.
 - Comes in twelve themes: eight kinds of blinds, a lift, the sun at the sea, a balloon, and a train that goes under low bridges. You choose
   one in the settings.
 - Follows the contrast themes and the text size of Windows.
+- Shows the last four weeks at the top of the settings: a column for every day, a light for every ten squats.
 - Can be turned off in one step, with **Quit and stay off** in the menu next to the clock.

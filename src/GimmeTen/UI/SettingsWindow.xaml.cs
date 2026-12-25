@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using GimmeTen.Camera;
 using GimmeTen.Services;
 
@@ -11,6 +13,9 @@ namespace GimmeTen.UI;
 internal partial class SettingsWindow : Window
 {
     private static readonly CameraInfo Automatic = new("", "Automatic");
+
+    /// <summary>Tests have their own.</summary>
+    internal static Func<DateTime> AskNow { get; set; } = () => DateTime.Now;
 
     private readonly SettingsStore _settings;
     private readonly StatsStore _stats;
@@ -29,6 +34,7 @@ internal partial class SettingsWindow : Window
         CameraPicker.ItemsSource = new[] { Automatic };
         ShowValues(settings.Current);
         ShowStats();
+        Recent.DayChanged += ShowDay;
         settings.Changed += ShowValues;
         Look.Updated += Place;
         Closed += (_, _) =>
@@ -54,8 +60,11 @@ internal partial class SettingsWindow : Window
         ThemePicker.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
         ThemePicker.Beside = beside;
         Grid.SetColumn(ThemePicker, beside ? 1 : 0);
-        Grid.SetRow(ThemePicker, beside ? 0 : 1);
+        Grid.SetRow(ThemePicker, beside ? 1 : 2);
         Grid.SetRowSpan(ThemePicker, beside ? 3 : 1);
+        Grid.SetColumnSpan(Head, beside ? 2 : 1);
+        DockPanel.SetDock(Overview, beside ? Dock.Right : Dock.Bottom);
+        Overview.Margin = new Thickness(0, beside ? 0 : 10, 0, 0);
         All.Width = beside ? Rows.Width + ThemePicker.WidthBeside : Rows.Width;
         Look.Grow(this, All);
     }
@@ -89,11 +98,24 @@ internal partial class SettingsWindow : Window
 
     private void ShowStats()
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        TodayText.Text = Texts.Today(_stats.Sum(today, 1));
-        var week = _stats.Sum(today, 7);
-        WeekText.Text = $"{week.Squats} squats in the last 7 days";
+        var weeks = new Weeks(_stats, DateOnly.FromDateTime(AskNow()), CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+        TodayText.Text = Texts.Today(weeks[weeks.Today]);
+        Recent.Weeks = weeks;
+        WeekSums.Children.Clear();
+        for (int week = 0; week < Weeks.Count; week++)
+        {
+            var sum = new TextBlock { Style = (Style)FindResource("Small"), TextWrapping = TextWrapping.NoWrap };
+            var number = new Run(weeks.Squats(week).ToString(CultureInfo.InvariantCulture));
+            number.SetResourceReference(TextElement.ForegroundProperty, "Chalk");
+            sum.Inlines.AddRange(new Inline[] { new Run(weeks.Name(week) + "  "), number });
+            WeekSums.Children.Add(sum);
+        }
+        Overview.Visibility = WeeksText.Visibility = weeks.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+        ShowDay();
     }
+
+    /// <summary>What happened on the day that is pointed at. Otherwise what the lights mean.</summary>
+    private void ShowDay() => WeeksText.Text = Recent.About ?? Texts.PerLight(Recent.Weeks!.PerLight);
 
     /// <summary>Only asks Windows for the names. No camera is turned on.</summary>
     private async Task ListCamerasAsync()

@@ -51,14 +51,23 @@ public sealed class StatsStore(string path, Action<string>? log = null)
     public DayStats Sum(DateOnly today, int days)
     {
         var sum = new DayStats();
-        JsonFile.Read<SortedDictionary<string, DayStats>>(path, out var saved, log);
-        for (int i = 0; i < days; i++)
-        {
-            string key = Key(today.AddDays(-i));
-            if (saved?.GetValueOrDefault(key) is { } s) sum.Add(s);
-            if (_pending.GetValueOrDefault(key) is { } p) sum.Add(p);
-        }
+        foreach (var day in Days(today.AddDays(1 - days), days)) sum.Add(day);
         return sum;
+    }
+
+    /// <summary>One day after the other. Those without a break are empty.</summary>
+    public IReadOnlyList<DayStats> Days(DateOnly first, int count)
+    {
+        JsonFile.Read<SortedDictionary<string, DayStats>>(path, out var saved, log);
+        var days = new DayStats[count];
+        for (int i = 0; i < count; i++)
+        {
+            string key = Key(first.AddDays(i));
+            days[i] = new DayStats();
+            if (saved?.GetValueOrDefault(key) is { } s) days[i].Add(s);
+            if (_pending.GetValueOrDefault(key) is { } p) days[i].Add(p);
+        }
+        return days;
     }
 
     private static void Add(SortedDictionary<string, DayStats> days, string key, DayStats value)

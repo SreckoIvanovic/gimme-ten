@@ -277,7 +277,11 @@ public class LookTests : TempFolder
         var settings = new SettingsStore(Path.Combine(folder, "settings.json"), _ => { });
         settings.Change(s => (s.Scene, s.Theme) = (Look.AskScene().Name, Look.AskTheme().Name));
         var stats = new StatsStore(Path.Combine(folder, "stats.json"), _ => { });
-        for (int i = 0; i < 11; i++) stats.Record(BreakOutcome.Completed, 10, DateTime.Now.AddDays(-i / 3));
+        SettingsWindow.AskNow = () => new DateTime(2026, 12, 24, 15, 0, 0); // a Thursday
+        int[] breaks = [0, 3, 5, 4, 6, 0, 0, 5, 6, 4, 7, 3, 1, 0, 6, 5, 8, 6, 4, 0, 2, 7, 6, 5, 4];
+        for (int day = 0; day < breaks.Length; day++)
+            for (int i = 0; i < breaks[day]; i++)
+                stats.Record(i == 2 && day % 5 == 1 ? BreakOutcome.Skipped : BreakOutcome.Completed, i == 2 && day % 5 == 1 ? 4 : 10, SettingsWindow.AskNow().AddDays(day - breaks.Length + 1));
         foreach (var (name, window) in new (string, System.Windows.Window)[]
         {
             ("card", new WarningCard(10, canPostpone: true)), ("card-last", new WarningCard(10, canPostpone: false)),

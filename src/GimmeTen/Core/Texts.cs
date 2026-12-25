@@ -85,8 +85,31 @@ internal static class Texts
     public const string NeverWait = "Never wait for this again";
     public static string NeverWaitWhen(string what) => $"Never wait when {what}";
 
+    private static string Many(long count, string what) => $"{count} {what}{(count == 1 ? "" : "s")}";
+
     public static string Today(DayStats day) => day.Breaks == 0 ? "No breaks yet today"
-        : $"{day.Breaks} {(day.Breaks == 1 ? "break" : "breaks")} and {day.Squats} squats today";
+        : $"{Many(day.Breaks, "break")} and {Many(day.Squats, "squat")} today";
+
+    public static string PerLight(long squats) => $"Each light is {Many(squats, "squat")}";
+
+    /// <summary>"Tue 22 Dec: 4 breaks, 40 squats, 1 skipped"</summary>
+    public static string Day(DateOnly date, DayStats day)
+    {
+        List<string> parts = [];
+        if (day.Breaks > 0) parts.Add(Many(day.Breaks, "break"));
+        if (day.Squats > 0) parts.Add(Many(day.Squats, "squat"));
+        if (day.Skipped > 0) parts.Add($"{day.Skipped} skipped");
+        return date.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture) + ": " + (parts.Count == 0 ? "no breaks" : string.Join(", ", parts));
+    }
+
+    /// <summary>"This week", "Last week", "7 - 13 Dec"</summary>
+    public static string Week(int weeksAgo, DateOnly first)
+    {
+        if (weeksAgo < 2) return weeksAgo == 0 ? "This week" : "Last week";
+        var last = first.AddDays(6);
+        string Short(DateOnly date, string format) => date.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+        return $"{(first.Month == last.Month ? $"{first.Day}" : Short(first, "d MMM"))} - {Short(last, "d MMM")}";
+    }
 
     public static string Done(int today) => today <= 1 ? "Done. That's the first one today" : $"Done. That's {today} today";
 }

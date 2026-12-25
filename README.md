@@ -62,7 +62,7 @@ You choose one of the twelve in the settings, and everything changes at once: th
 
 | The card | Settings |
 |:---:|:---:|
-| ![The card that announces a break](docs/screenshots/card.png) | ![The settings, with the themes on the right](docs/screenshots/settings.png) |
+| ![The card that announces a break](docs/screenshots/card.png) | ![The settings. The last four weeks are at the top, the themes on the right](docs/screenshots/settings.png) |
 
 ## Usage
 
@@ -81,8 +81,10 @@ For the camera to see you, stand 1.5 to 2 metres away with your face towards the
 tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and starts counting
 when your squat fits the picture.
 
-You can set the time between breaks (25, 45, 60 or 90 minutes), the number of squats (5, 10, 15 or 20) and the theme. The settings are
-stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
+You can set the time between breaks (25, 45, 60 or 90 minutes), the number of squats (5, 10, 15 or 20) and the theme. At the top of the
+settings you see your last four weeks: a column for every day and a light for every ten squats. Point at a day, with the mouse or with
+the arrow keys, to read what happened. The settings are stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per
+day in `stats.json` next to it.
 
 A squat wasn't counted? `log.txt` in the same folder says how deep each one was and how much room the picture had for it. With
 `"RecordBreaks": true` in `settings.json` the app also keeps where your head was during the last 20 breaks, as numbers. Such a file shows
