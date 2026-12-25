@@ -46,13 +46,13 @@
                     </DockPanel>
                 </Border>
 
-                <CheckBox x:Name="PostponeSwitch" Style="{StaticResource Switch}" Click="Postpone_Click" AutomationProperties.Name="Allow In 5 minutes, once per break">
+                <CheckBox x:Name="PostponeSwitch" Style="{StaticResource Switch}" AutomationProperties.Name="Allow In 5 minutes, once per break">
                     <StackPanel>
                         <TextBlock Text="Allow &quot;In 5 minutes&quot;"/>
                         <TextBlock Style="{StaticResource Small}" Text="Once per break"/>
                     </StackPanel>
                 </CheckBox>
-                <CheckBox x:Name="BusySwitch" Style="{StaticResource Switch}" Click="Busy_Click" AutomationProperties.Name="Wait while I'm busy: calls, films, games, presentations">
+                <CheckBox x:Name="BusySwitch" Style="{StaticResource Switch}" AutomationProperties.Name="Wait while I'm busy: calls, films, games, presentations">
                     <StackPanel>
                         <TextBlock Text="Wait while I'm busy"/>
                         <TextBlock Style="{StaticResource Small}" Text="Calls, films, games, presentations"/>
@@ -87,14 +87,14 @@
                                   VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=CameraLabel}"/>
                     </Grid>
                 </Border>
-                <CheckBox x:Name="ShowCameraSwitch" Style="{StaticResource Switch}" Click="ShowCamera_Click" AutomationProperties.Name="Show me during a break">
+                <CheckBox x:Name="ShowCameraSwitch" Style="{StaticResource Switch}" AutomationProperties.Name="Show me during a break">
                     <StackPanel>
                         <TextBlock Text="Show me during a break"/>
                         <TextBlock Style="{StaticResource Small}" Text="Off: only the number, which squats along with you"/>
                     </StackPanel>
                 </CheckBox>
-                <CheckBox x:Name="SoundSwitch" Style="{StaticResource Switch}" Click="Sound_Click" Content="Sound" MinHeight="50"/>
-                <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Click="AutoStart_Click" Content="Start with Windows" MinHeight="50"/>
+                <CheckBox x:Name="SoundSwitch" Style="{StaticResource Switch}" Content="Sound" MinHeight="50"/>
+                <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" MinHeight="50"/>
             </StackPanel>
             <!-- On the right, or between the two when the screen is too narrow for that. -->
             <ui:ThemePicker x:Name="ThemePicker" Picked="Theme_Picked"/>

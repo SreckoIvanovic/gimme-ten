@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using GimmeTen.Camera;
 using GimmeTen.Services;
@@ -31,6 +32,12 @@ internal partial class SettingsWindow : Window
         VersionText.Text = $"Gimme Ten {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} - If something hurts, skip the break.";
         AddChoices(IntervalChoices, IntervalLabel, Settings.IntervalChoices, (s, v) => s.IntervalMinutes = v);
         AddChoices(SquatChoices, SquatsLabel, Settings.SquatChoices, (s, v) => s.Squats = v);
+        // Each one only changes its own value: the others may have been edited in the file meanwhile.
+        WhenTurned(PostponeSwitch, on => _settings.Change(s => s.AllowPostpone = on));
+        WhenTurned(BusySwitch, on => _settings.Change(s => s.WaitWhileBusy = on));
+        WhenTurned(ShowCameraSwitch, on => _settings.Change(s => s.ShowCamera = on));
+        WhenTurned(SoundSwitch, on => _settings.Change(s => s.Sound = on));
+        WhenTurned(AutoStartSwitch, async on => ShowAutoStart(await AutoStart.SetAsync(on)));
         CameraPicker.ItemsSource = new[] { Automatic };
         ShowValues(settings.Current);
         ShowStats();
@@ -42,12 +49,12 @@ internal partial class SettingsWindow : Window
             settings.Changed -= ShowValues;
             Look.Updated -= Place;
         };
-        Loaded += async (_, _) =>
+        Loaded += async (_, _) => await ListCamerasAsync();
+        Activated += async (_, _) =>
         {
-            AutoStartSwitch.IsChecked = await AutoStart.IsOnAsync();
-            await ListCamerasAsync();
+            ShowStats();
+            ShowAutoStart(await AutoStart.IsOnAsync()); // it may have been changed in Task Manager
         };
-        Activated += (_, _) => ShowStats();
     }
 
     /// <summary>"Try 3 squats".</summary>
@@ -78,6 +85,21 @@ internal partial class SettingsWindow : Window
             choice.Checked += (_, _) => { if (!_showing) _settings.Change(s => set(s, value)); };
             row.Children.Add(choice);
         }
+    }
+
+    /// <summary>Not its click: a screen reader or a voice turns a switch without one.</summary>
+    private void WhenTurned(ToggleButton toggle, Action<bool> act)
+    {
+        void Turned(object sender, RoutedEventArgs e) { if (!_showing) act(toggle.IsChecked == true); }
+        toggle.Checked += Turned;
+        toggle.Unchecked += Turned;
+    }
+
+    private void ShowAutoStart(bool on)
+    {
+        _showing = true;
+        AutoStartSwitch.IsChecked = on;
+        _showing = false;
     }
 
     private void ShowValues(Settings s)
@@ -131,20 +153,12 @@ internal partial class SettingsWindow : Window
         finally { _showing = false; }
     }
 
-    // Each one only changes its own value: the others may have been edited in the file meanwhile.
-    private void Postpone_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.AllowPostpone = PostponeSwitch.IsChecked == true);
-    private void Busy_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.WaitWhileBusy = BusySwitch.IsChecked == true);
-    private void ShowCamera_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.ShowCamera = ShowCameraSwitch.IsChecked == true);
-    private void Sound_Click(object sender, RoutedEventArgs e) => _settings.Change(s => s.Sound = SoundSwitch.IsChecked == true);
-
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not string what) return;
         _settings.Change(s => s.NeverWaitWhen = [.. s.NeverWaitWhen.Where(w => w != what)]);
         BusySwitch.Focus(); // the button is gone, and the keyboard shouldn't start over at the top
     }
-
-    private async void AutoStart_Click(object sender, RoutedEventArgs e) => AutoStartSwitch.IsChecked = await AutoStart.SetAsync(AutoStartSwitch.IsChecked == true);
 
     private void Camera_Changed(object sender, SelectionChangedEventArgs e)
     {

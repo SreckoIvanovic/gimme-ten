@@ -1,8 +1,13 @@
+using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using GimmeTen.Services;
 using GimmeTen.UI;
+using Microsoft.Win32;
 
 namespace GimmeTen.Tests;
 
@@ -23,19 +28,26 @@ public class SettingsWindowTests : TempFolder
         }
     }
 
-    private static void Click(ButtonBase button)
-    {
-        if (button is ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
-        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
-    }
+    /// <summary>What the mouse and the space bar do.</summary>
+    private static void Click(ButtonBase button) =>
+        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+
+    /// <summary>What a screen reader does, and Windows when it is told to by voice.</summary>
+    private static void Turn(ToggleButton toggle) =>
+        ((IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(toggle).GetPattern(PatternInterface.Toggle)).Toggle();
 
     [Theory]
-    [InlineData("PostponeSwitch", nameof(Settings.AllowPostpone))]
-    [InlineData("BusySwitch", nameof(Settings.WaitWhileBusy))]
-    [InlineData("ShowCameraSwitch", nameof(Settings.ShowCamera))]
-    [InlineData("SoundSwitch", nameof(Settings.Sound))]
-    public Task A_switch_changes_its_own_value_and_no_other(string name, string value) => Ui.Run(() =>
+    [InlineData("PostponeSwitch", nameof(Settings.AllowPostpone), false)]
+    [InlineData("PostponeSwitch", nameof(Settings.AllowPostpone), true)]
+    [InlineData("BusySwitch", nameof(Settings.WaitWhileBusy), false)]
+    [InlineData("BusySwitch", nameof(Settings.WaitWhileBusy), true)]
+    [InlineData("ShowCameraSwitch", nameof(Settings.ShowCamera), false)]
+    [InlineData("ShowCameraSwitch", nameof(Settings.ShowCamera), true)]
+    [InlineData("SoundSwitch", nameof(Settings.Sound), false)]
+    [InlineData("SoundSwitch", nameof(Settings.Sound), true)]
+    public Task A_switch_changes_its_own_value_and_no_other(string name, string value, bool byVoice) => Ui.Run(() =>
     {
+        void Press(CheckBox c) { if (byVoice) Turn(c); else Click(c); }
         string[] switches = [nameof(Settings.AllowPostpone), nameof(Settings.WaitWhileBusy), nameof(Settings.ShowCamera), nameof(Settings.Sound)];
         bool IsOn(string v) => (bool)typeof(Settings).GetProperty(v)!.GetValue(Store().Current)!;
         var window = Open(Store());
@@ -43,11 +55,36 @@ public class SettingsWindowTests : TempFolder
         Store().Change(s => s.AllowPostpone = s.WaitWhileBusy = s.ShowCamera = s.Sound = false);
 
         var control = (CheckBox)window.FindName(name);
-        Click(control); // off, as far as the window knows
+        Press(control); // off, as far as the window knows
         Assert.DoesNotContain(switches, IsOn);
-        Click(control);
+        Press(control);
 
         Assert.Equal([value], switches.Where(IsOn));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task It_starts_with_Windows_when_the_switch_says_so(bool byVoice) => Ui.Run(() =>
+    {
+        string path = $@"Software\GimmeTen-test-{Guid.NewGuid():n}";
+        AutoStart.User = Registry.CurrentUser.CreateSubKey(path);
+        try
+        {
+            var control = (CheckBox)Open(Store()).FindName("AutoStartSwitch");
+            foreach (bool on in new[] { true, false, true })
+            {
+                if (byVoice) Turn(control); else Click(control);
+                Assert.Equal(on, AutoStart.Read(AutoStart.User, Environment.ProcessPath));
+                Assert.Equal(on, control.IsChecked);
+            }
+        }
+        finally
+        {
+            AutoStart.User.Dispose();
+            AutoStart.User = Registry.CurrentUser;
+            Registry.CurrentUser.DeleteSubKeyTree(path);
+        }
     });
 
     [Fact]

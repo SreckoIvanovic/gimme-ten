@@ -13,6 +13,9 @@ internal static class AutoStart
     private const string Name = "GimmeTen";
     private const string TaskId = "GimmeTenStartup"; // must match the TaskId in the Store manifest
 
+    /// <summary>Tests have a key of their own.</summary>
+    internal static RegistryKey User { get; set; } = Registry.CurrentUser;
+
     public static async Task<bool> IsOnAsync()
     {
         try
@@ -22,7 +25,7 @@ internal static class AutoStart
                 var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
                 return task.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
             }
-            return Read(Registry.CurrentUser, Environment.ProcessPath);
+            return Read(User, Environment.ProcessPath);
         }
         catch (Exception ex)
         {
@@ -62,7 +65,7 @@ internal static class AutoStart
                 var task = await Windows.ApplicationModel.StartupTask.GetAsync(TaskId);
                 if (on) await task.RequestEnableAsync(); else task.Disable();
             }
-            else Write(Registry.CurrentUser, Environment.ProcessPath, on);
+            else Write(User, Environment.ProcessPath, on);
         }
         catch (Exception ex) { Log.Write("Start with Windows: " + ex.Message); }
         bool now = await IsOnAsync();
