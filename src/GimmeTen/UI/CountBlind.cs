@@ -1,7 +1,7 @@
 namespace GimmeTen.UI;
 
 /// <summary>What covers a screen during a break: the blind, and the number of squats as the light behind it.</summary>
-internal sealed class CountBlind : Blind
+internal sealed class CountBlind : Blind, IScene
 {
     private const double Closes = 0.45, Opens = 0.6;    // seconds
     private const double Standing = 0.88;               // the number; low enough and finished are 1
@@ -27,17 +27,23 @@ internal sealed class CountBlind : Blind
     }
 
     public BlindLayout? Layout { get; private set; }
+    public Places? Places => Layout?.Places;
 
-    /// <summary>The blind has reached the bottom. Until then it hangs, and light comes through all of its slots.</summary>
-    public bool IsDown { get; set; } = true;
-
-    /// <summary>The person is in the right place and can start: light all around the picture.</summary>
+    /// <summary>It has reached the bottom. Until then it hangs, and light comes through all of its slots.</summary>
+    public bool IsIn { get; set; } = true;
+    public bool ShowsPicture { get; set; }
     public bool FramesPicture { get; set; }
 
-    /// <summary>Starts with all slots open, because it is about to slide down.</summary>
-    public void Hang() => (_open, IsDown) = (1, false);
+    /// <summary>With all slots open, because it is about to slide down.</summary>
+    public void Enter() => (_open, IsIn) = (1, false);
 
-    /// <summary>Brings the light up to date, once per frame.</summary>
+    // The window takes care of everything else.
+    bool IScene.MovesItself => false;
+    bool IScene.IsGone => false;
+    System.Windows.Vector IScene.Shift => default;
+    double IScene.WordsShown => 1;
+    void IScene.Leave() { }
+
     public void Refresh(double dt)
     {
         if (Grid is not { } grid || Layout is not { } layout) return;
@@ -51,7 +57,7 @@ internal sealed class CountBlind : Blind
         }
         _number.Step(dt);
 
-        bool open = _session.IsFinished || !IsDown;
+        bool open = _session.IsFinished || !IsIn;
         if (!Motion.On) (_open, _frame) = (open ? 1 : 0, FramesPicture ? 1 : 0);
         else
         {

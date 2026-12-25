@@ -28,6 +28,18 @@ public sealed record BlindLayout(BlindGrid Grid, double Scale, Cells Picture, do
         }
     }
 
+    /// <summary>The same for everybody who doesn't know about slats.</summary>
+    public Places Places
+    {
+        get
+        {
+            var (x, y, width, height) = Words;
+            int top = Grid.Top + Picture.Row * Grid.Pitch;
+            return new(Scale, new(x, top, Picture.Columns * Grid.Gap, Picture.Rows * Grid.Pitch), new(x, y, width, height), new(x, top, width, y + height - top),
+                new(x, Grid.Floor, width, Grid.Height - Grid.Floor)) { EndsOnRail = true, SkipWidth = 384 };
+        }
+    }
+
     /// <param name="text">How much larger than usual the letters are, 1 to 2.25. They take their room from the picture, on upright screens from the number.</param>
     public static BlindLayout For(int width, int height, double text = 1)
     {

@@ -13,7 +13,7 @@ internal static class Texts
 
     public static string Card(int squats) => $"Time for {Squats(squats).ToLowerInvariant()}";
 
-    public static string CardTime(int seconds) => $"The blind comes down in {seconds} {(seconds == 1 ? "second" : "seconds")}";
+    public static string CardTime(Scene scene, int seconds) => $"{scene.Begins} in {seconds} {(seconds == 1 ? "second" : "seconds")}";
 
     /// <summary>What to do now, short enough to be read from two metres.</summary>
     public static string Hint(BreakHint hint) => hint switch
@@ -48,14 +48,14 @@ internal static class Texts
 
     public static string OnYourHonor(int squats) => $"Do {Squats(squats).ToLowerInvariant()} on your honor";
 
-    public static string Why(CameraProblem? problem) => problem switch
+    public static string Why(CameraProblem? problem, Scene scene) => problem switch
     {
         CameraProblem.Busy => "Another app is using the camera.",
         CameraProblem.Denied => "Windows doesn't let Gimme Ten use the camera.",
         CameraProblem.Missing => "There is no camera.",
         CameraProblem.Failed => "The camera doesn't respond.",
         _ => "Without the camera this time.",
-    } + " Squat along with the number.";
+    } + " " + scene.Follow;
 
     public const string WithoutCamera = "Do them without the camera";
     public const string CameraSettings = "Open the camera settings";

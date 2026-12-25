@@ -62,6 +62,8 @@ internal static class Ui
         }
     });
 
+    public static CountBlind Blind(this BreakView view) => (CountBlind)view.Scene;
+
     /// <summary>Gives it the size it has on a screen like this.</summary>
     public static void Fit(FrameworkElement element, int width, int height, double scale)
     {
@@ -71,9 +73,9 @@ internal static class Ui
         element.UpdateLayout();
         Check(element);
 
-        void Check(DependencyObject part) // blinds are drawn in the pixels of the screen, so they have to know
+        void Check(DependencyObject part) // some things are drawn for the pixels of the screen, so they have to know
         {
-            if (part is Blind { Grid: not null } blind) Assert.Equal(scale, blind.PixelsPerUnit);
+            if (part is Drawn { ActualWidth: > 0 } drawn) Assert.Equal(scale, drawn.PixelsPerUnit);
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++) Check(VisualTreeHelper.GetChild(part, i));
         }
     }

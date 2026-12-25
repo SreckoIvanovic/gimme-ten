@@ -47,7 +47,7 @@ internal partial class WarningCard : Window
     {
         if (_leaving) return;
         int seconds = Math.Max(1, (int)Math.Ceiling(left.TotalSeconds));
-        When.Text = Texts.CardTime(seconds);
+        When.Text = Texts.CardTime(Look.Scene, seconds);
         Time.Lit = seconds;
     }
 

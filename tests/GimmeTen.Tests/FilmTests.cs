@@ -20,7 +20,7 @@ public class FilmTests
     {
         var session = new BreakSession(3);
         var view = new BreakView(session, 2, showCamera: true) { Width = Width, Height = Height, RenderTransform = new TranslateTransform() };
-        view.Blind.Hang();
+        view.Scene.Enter();
         var slide = new Slide(Height);
 
         var card = new WarningCard(3, canPostpone: true);
@@ -64,9 +64,8 @@ public class FilmTests
                     if (Ui.Folder != null) view.Show(Ui.Room(sample));
                     view.Show(sample);
                 }
-                view.Refresh(0);
-                view.Blind.IsDown = slide.IsDown;
-                view.Blind.Refresh(dt);
+                view.Scene.IsIn = slide.IsDown;
+                view.Refresh(0, dt);
                 if (session.Phase == BreakPhase.Over) slide.GoUp();
                 slide.Step(dt);
                 down.Add(session.Shown.Depth);

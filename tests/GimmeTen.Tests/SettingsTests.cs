@@ -114,18 +114,18 @@ public sealed class SettingsTests : TempFolder
         Assert.Equal("", Load().Camera);
     }
 
-    /// <summary>Who tries an older version gets the usual theme there, and the chosen one again when they come back.</summary>
+    /// <summary>Who tries an older version gets the usual scene and theme there, and the chosen ones again when they come back.</summary>
     [Theory]
-    [InlineData("\"Neon\"", "Neon")]
-    [InlineData("\"From a newer version\"", "From a newer version")]
-    [InlineData("null", "Shutter")]
-    public void The_name_of_the_theme_stays_as_it_is(string written, string kept)
+    [InlineData("\"Neon\"", "Neon", "Neon")]
+    [InlineData("\"From a newer version\"", "From a newer version", "From a newer version")]
+    [InlineData("null", "Blind", "Shutter")]
+    public void The_names_of_the_scene_and_the_theme_stay_as_they_are(string written, string scene, string theme)
     {
-        Write($$"""{ "Theme": {{written}} }""");
+        Write($$"""{ "Scene": {{written}}, "Theme": {{written}} }""");
 
         new SettingsStore(FilePath).Change(s => s.Sound = false);
 
-        Assert.Equal(kept, Load().Theme);
+        Assert.Equal((scene, theme), (Load().Scene, Load().Theme));
     }
 
     [Fact]

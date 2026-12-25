@@ -137,7 +137,7 @@ public class TextsTests
     [InlineData(10, 30, "Time for ten squats", "The blind comes down in 30 seconds")]
     [InlineData(1, 1, "Time for one squat", "The blind comes down in 1 second")]
     [InlineData(33, 2, "Time for 33 squats", "The blind comes down in 2 seconds")]
-    public void The_card(int squats, int seconds, string what, string when) => Assert.Equal((what, when), (Texts.Card(squats), Texts.CardTime(seconds)));
+    public void The_card(int squats, int seconds, string what, string when) => Assert.Equal((what, when), (Texts.Card(squats), Texts.CardTime(Scenes.Blind, seconds)));
 
     [Theory]
     [InlineData("Last one", "", "Last one")]
@@ -163,7 +163,7 @@ public class TextsTests
     public void Every_hint_and_problem_has_words_in_plain_punctuation()
     {
         var all = Enum.GetValues<BreakHint>().Where(h => h != BreakHint.None).Select(Texts.Hint)
-            .Concat(Enum.GetValues<CameraProblem>().Select(p => Texts.Why(p)))
+            .Concat(Scenes.All.SelectMany(s => Enum.GetValues<CameraProblem>().Select(p => Texts.Why(p, s)).Append(Texts.CardTime(s, 5))))
             .Concat(Enum.GetValues<BreakHint>().Select(Texts.Reason).Where(t => t.Length > 0))
             .Concat([Texts.Done(1), Texts.Done(3), Texts.TryDone, Texts.OnYourHonor(10), Texts.ToGo(6), Texts.WithoutCamera, Texts.CameraSettings, Texts.Today(new DayStats()), Texts.Today(new DayStats { Breaks = 2, Squats = 20 })]);
 

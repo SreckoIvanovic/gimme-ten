@@ -42,7 +42,7 @@ internal sealed class BreakController
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly List<CoverWindow> _covers = [];
-    private readonly List<CountBlind> _blinds = [];     // one on every cover
+    private readonly List<IScene> _others = [];         // on all covers but the first. That one has the view
     private readonly IntPtr _before;
     private BreakView _view = null!;
     private CameraPicture? _picture;
@@ -78,6 +78,7 @@ internal sealed class BreakController
         Dog.Arm();
         NativeMethods.KeepScreenOn(true);
         CoverScreens();
+        Log.Write("Scene: " + Look.Scene.Name);
         Log.Write("Theme: " + (Look.Contrast == null ? Look.Theme.Name : "contrast"));
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnScreensChanged;
         CompositionTarget.Rendering += OnRendering;
@@ -135,28 +136,23 @@ internal sealed class BreakController
         bool animations = Motion.On;
         foreach (var screen in screens.OrderBy(s => s.Primary ? 0 : 1))
         {
-            FrameworkElement view;
-            if (screen.Primary || _covers.Count == 0)
+            IScene scene;
+            if (_covers.Count == 0)
             {
-                view = _view = new BreakView(_session, _plan.DoneToday, _plan.ShowCamera);
+                _view = new BreakView(_session, _plan.DoneToday, _plan.ShowCamera);
                 _view.CountdownWanted += _session.UseCountdown;
                 _view.CameraSettingsWanted += OpenCameraSettings;
-                _blinds.Add(_view.Blind);
+                scene = _view.Scene;
             }
-            else
-            {
-                var count = new CountBlind(_session, alone: true);
-                _blinds.Add(count);
-                view = count;
-            }
+            else _others.Add(scene = SceneViews.New(_session, alone: true));
             var b = screen.Bounds;
-            // It starts out above its screen. If there is another screen up there, it would slide across that one.
+            // A blind starts out above its screen. If there is another screen up there, it would slide across that one.
             var above = new System.Drawing.Rectangle(b.X, b.Y - b.Height, b.Width, b.Height);
-            bool slides = animations && !screens.Any(s => s.Bounds.IntersectsWith(above));
-            if (slides) _blinds[^1].Hang();
-            var cover = new CoverWindow(new Int32Rect(b.X, b.Y, b.Width, b.Height), view, slides);
+            bool moves = animations && (scene.MovesItself || !screens.Any(s => s.Bounds.IntersectsWith(above)));
+            if (moves) scene.Enter();
+            var cover = new CoverWindow(new Int32Rect(b.X, b.Y, b.Width, b.Height), _covers.Count == 0 ? _view : (FrameworkElement)scene, scene, moves);
             _covers.Add(cover);
-            cover.ComeDown();
+            cover.Come();
         }
         _focused = false;
     }
@@ -168,7 +164,7 @@ internal sealed class BreakController
         Log.Write("Screens changed, covering them again");
         var old = _covers.ToArray();
         _covers.Clear();
-        _blinds.Clear();
+        _others.Clear();
         CoverScreens();
         foreach (var cover in old) cover.CloseNow();
     });
@@ -187,12 +183,8 @@ internal sealed class BreakController
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
         _session.Tick(now);
         if (_session.Hint != _hint) Log.Write($"{now:0.0} s: {_hint = _session.Hint}"); // where people get stuck
-        _view.Refresh(_skip.Progress);
-        for (int i = 0; i < _blinds.Count; i++)
-        {
-            _blinds[i].IsDown = _covers[i].IsDown;
-            _blinds[i].Refresh(dt);
-        }
+        _view.Refresh(_skip.Progress, dt);
+        foreach (var scene in _others) scene.Refresh(dt);
         _covers[0].TakesKeys = now > StopsTyping;
 
         if (_session.Phase == BreakPhase.Over) Uncover();
@@ -227,7 +219,7 @@ internal sealed class BreakController
 
     private void Uncover()
     {
-        foreach (var cover in _covers) cover.GoUp();
+        foreach (var cover in _covers) cover.Leave();
         // The app underneath must not get the Esc that ended the break, so the keyboard goes back when it is let go.
         if (_uncovered || NativeMethods.EscIsDown) return;
         _uncovered = true;

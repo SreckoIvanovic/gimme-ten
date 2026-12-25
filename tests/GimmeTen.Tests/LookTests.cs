@@ -69,8 +69,7 @@ public class LookTests : TempFolder
         }
         for (int i = 0; i < frames; i++)
         {
-            view.Refresh(skipping);
-            view.Blind.Refresh(1 / 60.0);
+            view.Refresh(skipping, 1 / 60.0);
         }
         view.UpdateLayout();
         return view;
@@ -81,9 +80,9 @@ public class LookTests : TempFolder
         double wide = view.ActualWidth;
         Assert.All(new System.Windows.FrameworkElement[] { view.Skip, view.LastWords }, words => Assert.InRange(System.Windows.Controls.Canvas.GetLeft(words) + words.DesiredSize.Width, 0, wide));
         if (view.Words.Visibility != System.Windows.Visibility.Visible) return;
-        double pixels = view.Blind.PixelsPerUnit, bottom = (System.Windows.Controls.Canvas.GetTop(view.Words) + view.Words.DesiredSize.Height) * pixels;
-        var room = view.Blind.Layout!.Words;
-        Assert.True(bottom <= room.Y + room.Height + 1, $"{what}: the words end at {bottom:0}, but there is room until {room.Y + room.Height}");
+        double pixels = view.Scene.PixelsPerUnit, bottom = (System.Windows.Controls.Canvas.GetTop(view.Words) + view.Words.DesiredSize.Height) * pixels;
+        var room = view.Picture.Visibility == System.Windows.Visibility.Visible ? view.Scene.Places!.Words : view.Scene.Places!.Alone;
+        Assert.True(bottom <= room.Bottom + 1, $"{what}: the words end at {bottom:0}, but there is room until {room.Bottom:0}");
     }
 
     [Theory]
@@ -204,28 +203,27 @@ public class LookTests : TempFolder
         {
             for (int i = 0; i <= seconds * 60; i++)
             {
-                view.Refresh(0);
-                view.Blind.Refresh(1 / 60.0);
+                view.Refresh(0, 1 / 60.0);
                 if (i % 6 == 0) Ui.Draw(view, $"film-{name}-{i / 6:00}", 1);
             }
         }
 
         var start = new BreakView(new Stage().Session, 2, true);
-        start.Blind.Hang();
+        start.Scene.Enter();
         Ui.Fit(start, 960, 540, 1);
-        start.Blind.Refresh(1 / 60.0);
-        Assert.Equal(1, Lit(start.Blind));
-        start.Blind.IsDown = true;
+        start.Scene.Refresh(1 / 60.0);
+        Assert.Equal(1, Lit(start.Blind()));
+        start.Scene.IsIn = true;
         Film(start, "start", 0.6);
-        Assert.InRange(Lit(start.Blind), 0.02, 0.4);
+        Assert.InRange(Lit(start.Blind()), 0.02, 0.4);
 
         var stage = After(9);
         var end = Show(stage, true, 960, 540, 1);
-        Assert.InRange(Lit(end.Blind), 0.02, 0.4);
+        Assert.InRange(Lit(end.Blind()), 0.02, 0.4);
         stage.Watch(new Person { Face = 90 }.Moves(3, Squats(start: 0, count: 1)));
         Assert.True(stage.Session.IsFinished);
         Film(end, "end", 0.9);
-        Assert.Equal(1, Lit(end.Blind));
+        Assert.Equal(1, Lit(end.Blind()));
     });
 
     /// <summary>Nothing disappears or changes at the moment when somebody has held Esc for long enough.</summary>
@@ -242,8 +240,7 @@ public class LookTests : TempFolder
         stage.Session.Skip();
         for (int i = 0; i < 30; i++)
         {
-            view.Refresh(1);
-            view.Blind.Refresh(1 / 60.0);
+            view.Refresh(1, 1 / 60.0);
         }
 
         Assert.Equal(BreakPhase.Over, stage.Session.Phase);
@@ -322,7 +319,7 @@ public class LookTests : TempFolder
     [Fact]
     public Task Keys_press_no_button_at_first() => Ui.Run(() =>
     {
-        var cover = new CoverWindow(new System.Windows.Int32Rect(0, 0, 100, 100), new System.Windows.Controls.Border(), slides: false);
+        var cover = new CoverWindow(new System.Windows.Int32Rect(0, 0, 100, 100), new System.Windows.Controls.Border(), new CountBlind(new BreakSession(1), alone: true), moves: false);
         using var source = new System.Windows.Interop.HwndSource(0, 0, 0, 0, 0, "", IntPtr.Zero);
         bool Swallows(Key key)
         {

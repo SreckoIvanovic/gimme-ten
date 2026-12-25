@@ -6,21 +6,26 @@ using GimmeTen.Services;
 namespace GimmeTen.UI;
 
 /// <summary>
-/// Covers one screen. It comes down like a blind and goes up again; where Windows animations are turned off, it is simply
-/// there. The whole window moves, which costs next to nothing even on big screens.
+/// Covers one screen. With a blind on it, it comes down like one and goes up again: the whole window moves, which costs next to
+/// nothing even on big screens. Other scenes come and go by themselves, in a window that can be seen through. Where Windows
+/// animations are turned off, all of them are simply there.
 /// </summary>
 internal sealed class CoverWindow : Window
 {
     private readonly Int32Rect _screen;    // physical pixels
     private readonly FrameworkElement _view;
-    private readonly Slide? _slide;        // without it, it appears in place
+    private readonly IScene _scene;
+    private readonly bool _moves;
+    private readonly Slide? _slide;        // without it, the window stays where it is
     private IntPtr _hwnd;
     private bool _leaving, _mayClose;
 
-    /// <param name="slides">False: appears in place instead of coming down.</param>
-    public CoverWindow(Int32Rect screen, FrameworkElement view, bool slides)
+    /// <param name="scene">Somewhere in the view, or all of it.</param>
+    /// <param name="moves">False: appears in place instead of coming in.</param>
+    public CoverWindow(Int32Rect screen, FrameworkElement view, IScene scene, bool moves)
     {
-        (_screen, _view, _slide) = (screen, view, slides ? new Slide(screen.Height) : null);
+        (_screen, _view, _scene, _moves) = (screen, view, scene, moves);
+        if (moves && !scene.MovesItself) _slide = new Slide(screen.Height);
 
         Title = "Gimme Ten";
         WindowStyle = WindowStyle.None;
@@ -29,8 +34,8 @@ internal sealed class CoverWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false; // taking the keyboard is done with more force, see BreakController
         Topmost = true;
-        Background = Look.Named("Room");
-        if (!slides) view.Opacity = 0;
+        Background = SeenThrough ? Brushes.Transparent : Look.Named("Room");
+        if (!moves) view.Opacity = 0;
         Content = view;
         PreviewKeyDown += (_, e) => e.Handled = !TakesKeys;
         Closing += (_, e) => e.Cancel = !_mayClose;
@@ -44,28 +49,34 @@ internal sealed class CoverWindow : Window
     /// </summary>
     public bool TakesKeys { get; set; }
 
-    /// <summary>It has reached the bottom of the screen.</summary>
-    public bool IsDown => _slide?.IsDown ?? true;
+    private bool SeenThrough => _moves && _slide == null;
 
-    /// <summary>It is up again and closed.</summary>
+    /// <summary>It has left the screen and is closed.</summary>
     public bool Gone { get; private set; }
 
-    public void ComeDown()
+    public void Come()
     {
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         NativeMethods.AddExStyle(_hwnd, NativeMethods.WS_EX_TOOLWINDOW); // not in Alt+Tab
         NativeMethods.SetDwm(_hwnd, NativeMethods.DWMWA_TRANSITIONS_FORCEDISABLED, 1);
         NativeMethods.SetDwm(_hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, NativeMethods.DWMWCP_DONOTROUND);
+        if (SeenThrough)
+        {
+            // Much faster than AllowsTransparency. If a computer can't do it, there is black instead for half a second.
+            HwndSource.FromHwnd(_hwnd)!.CompositionTarget!.BackgroundColor = Colors.Transparent;
+            NativeMethods.LetThrough(_hwnd);
+        }
         Place();
         Show();
         Place();
     }
 
-    public void GoUp()
+    public void Leave()
     {
         if (_leaving) return;
         _leaving = true;
         _slide?.GoUp();
+        _scene.Leave();
     }
 
     /// <summary>One frame of the movement.</summary>
@@ -73,16 +84,22 @@ internal sealed class CoverWindow : Window
     public void Step(double dt, bool stay = false)
     {
         if (Gone) return;
-        if (_slide == null)
+        bool gone;
+        if (!_moves)
         {
             _view.Opacity = Math.Clamp(_view.Opacity + (_leaving ? -dt : dt) / 0.2, 0, 1);
-            if (_leaving && !stay && _view.Opacity <= 0) CloseNow();
-            return;
+            gone = _view.Opacity <= 0;
         }
-        double before = _slide.Y;
-        _slide.Step(dt);
-        if (_slide.Y != before) Place();
-        if (_slide.IsUp && !stay) CloseNow();
+        else if (_slide != null)
+        {
+            double before = _slide.Y;
+            _slide.Step(dt);
+            if (_slide.Y != before) Place();
+            _scene.IsIn = _slide.IsDown;
+            gone = _slide.IsUp;
+        }
+        else gone = _scene.IsGone;
+        if (_leaving && gone && !stay) CloseNow();
     }
 
     /// <summary>At once, without a movement: the screen is being locked or the app is closing.</summary>

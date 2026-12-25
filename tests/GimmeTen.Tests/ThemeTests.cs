@@ -63,7 +63,7 @@ public class ThemeTests : TempFolder
                 try
                 {
                     var view = LookTests.Show(LookTests.States["counting"](), true, 1280, 720, 1);
-                    var (number, around) = Brightness(view.Blind, Ui.Draw(view, $"theme-{name}-{hour:00}", 1), 1280);
+                    var (number, around) = Brightness(view.Blind(), Ui.Draw(view, $"theme-{name}-{hour:00}", 1), 1280);
                     double contrast = (Math.Max(number, around) + 0.05) / (Math.Min(number, around) + 0.05);
                     Assert.True(contrast >= 2, $"At {hour}:30 it is {contrast:0.00}");
                 }

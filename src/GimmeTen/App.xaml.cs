@@ -44,8 +44,15 @@ public partial class App : Application
         _settings = new SettingsStore(Path.Combine(folder, "settings.json"), Log.Write);
         _stats = new StatsStore(Path.Combine(folder, "stats.json"), Log.Write);
         _sounds = new Sounds(() => _settings.Current.Sound && !_options.Mute);
+        Look.AskScene = () => Scenes.Named(_settings.Current.Scene);
         Look.AskTheme = () => Themes.Named(_settings.Current.Theme);
-        _settings.Changed += s => { if (Themes.Named(s.Theme) != Look.Theme) UpdateLook(); };
+        var chosen = (_settings.Current.Scene, _settings.Current.Theme);
+        _settings.Changed += s =>
+        {
+            if (chosen == (s.Scene, s.Theme)) return;
+            chosen = (s.Scene, s.Theme);
+            UpdateLook();
+        };
 
         if (_options.CameraCheck) CheckCamera(folder);
         else if (_options.Demo) RunDemo();

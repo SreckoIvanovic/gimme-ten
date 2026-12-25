@@ -14,7 +14,9 @@ public sealed class Settings
     public bool Sound { get; set; } = true;
     /// <summary>False: only the number, without the camera picture.</summary>
     public bool ShowCamera { get; set; } = true;
-    /// <summary>Name of one of the <see cref="Themes"/>.</summary>
+    /// <summary>Name of one of the <see cref="Scenes"/>.</summary>
+    public string Scene { get; set; } = Scenes.Blind.Name;
+    /// <summary>Name of one of the <see cref="Themes"/>. It stays while a scene with its own colours is in use.</summary>
     public string Theme { get; set; } = Themes.Shutter.Name;
     /// <summary>Id of the chosen camera; empty = pick one.</summary>
     public string Camera { get; set; } = "";
@@ -29,6 +31,7 @@ public sealed class Settings
     {
         IntervalMinutes = Math.Clamp(IntervalMinutes, 1, 480);
         Squats = Math.Clamp(Squats, 1, 50);
+        Scene ??= Scenes.Blind.Name;
         Theme ??= Themes.Shutter.Name;
         Camera ??= "";
         LastGoodCamera ??= "";

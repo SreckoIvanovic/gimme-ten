@@ -4,19 +4,23 @@ using System.Windows.Media;
 namespace GimmeTen.UI;
 
 /// <summary>
-/// Everything that is not always the same: the theme that somebody has chosen, the light of this time of day, and the
-/// contrast theme and the larger letters that can be chosen in Windows.
+/// Everything that is not always the same: the scene and the theme that somebody has chosen, the light of this time of day, and
+/// the contrast theme and the larger letters that can be chosen in Windows.
 /// </summary>
 internal static class Look
 {
     // Tests answer these themselves, so that their pictures always look the same.
+    public static Func<Scene> AskScene { get; set; } = () => Scenes.Blind;
     public static Func<Theme> AskTheme { get; set; } = () => Themes.Shutter;
     public static Func<DateTime> AskTime { get; set; } = () => DateTime.Now;
     public static Func<ContrastTheme?> AskContrast { get; set; } = ContrastTheme.FromWindows;
     public static Func<double> AskTextScale { get; set; } = () => new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
     public static Func<Size> AskScreen { get; set; } = () => SystemParameters.WorkArea.Size;
 
-    /// <summary>The theme in use. A contrast theme takes its place.</summary>
+    /// <summary>The scene in use. With a contrast theme it is always the blind: four colours are enough for that one.</summary>
+    public static Scene Scene { get; private set; } = Scenes.Blind;
+
+    /// <summary>The theme in use: that of the scene, or the chosen one. A contrast theme takes its place.</summary>
     public static Theme Theme { get; private set; } = Themes.Shutter;
 
     /// <summary>The contrast theme that is on, or null.</summary>
@@ -31,7 +35,9 @@ internal static class Look
     /// <summary>Finds out how everything should look now. Every window does that before it opens.</summary>
     public static void Update()
     {
-        (Theme, Contrast, TextScale) = (AskTheme(), AskContrast(), Math.Clamp(AskTextScale(), 1, 2.25));
+        (Contrast, TextScale) = (AskContrast(), Math.Clamp(AskTextScale(), 1, 2.25));
+        Scene = Contrast == null ? AskScene() : Scenes.Blind;
+        Theme = Scene.Theme ?? AskTheme();
         var resources = Application.Current.Resources;
         foreach (var (key, brush) in Brushes(Theme)) resources[key] = brush;
         Updated?.Invoke();
