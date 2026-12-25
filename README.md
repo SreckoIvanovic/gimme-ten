@@ -44,9 +44,9 @@ comes down like a blind, you do ten squats, and it goes back up.
 
 | Shutter | Lagoon | Riad | Neon |
 |:---:|:---:|:---:|:---:|
-| ![Dark metal with the light of day behind it](docs/screenshots/themes/shutter.webp) | ![Deep teal with round holes and water behind them](docs/screenshots/themes/lagoon.webp) | ![Deep blue with stars and a brass lantern behind them](docs/screenshots/themes/riad.webp) | ![Black lacquer with a neon sign across the street](docs/screenshots/themes/neon.webp) |
+| <img src="docs/screenshots/themes/shutter.webp" width="176" alt="Dark metal with the light of day behind it"> | <img src="docs/screenshots/themes/lagoon.webp" width="176" alt="Deep teal with round holes and water behind them"> | <img src="docs/screenshots/themes/riad.webp" width="176" alt="Deep blue with stars and a brass lantern behind them"> | <img src="docs/screenshots/themes/neon.webp" width="176" alt="Black lacquer with a neon sign across the street"> |
 | **Shoji** | **Reed** | **Trellis** | **Blossom** |
-| ![Paper in a dark wooden frame](docs/screenshots/themes/shoji.webp) | ![Pale reeds with a garden behind them](docs/screenshots/themes/reed.webp) | ![A white lattice with the blue sky behind it](docs/screenshots/themes/trellis.webp) | ![Pale pink with holes like cherry blossoms](docs/screenshots/themes/blossom.webp) |
+| <img src="docs/screenshots/themes/shoji.webp" width="176" alt="Paper in a dark wooden frame"> | <img src="docs/screenshots/themes/reed.webp" width="176" alt="Pale reeds with a garden behind them"> | <img src="docs/screenshots/themes/trellis.webp" width="176" alt="A white lattice with the blue sky behind it"> | <img src="docs/screenshots/themes/blossom.webp" width="176" alt="Pale pink with holes like cherry blossoms"> |
 
 You choose one in the settings, and everything changes at once: the cover, the card, the windows and the menu.
 
