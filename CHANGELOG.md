@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 (not released yet)
+
+The first version.
+
+- Covers every screen after 25, 45, 60 or 90 minutes of work, until you have done 5, 10, 15 or 20 squats. The camera counts them.
+- Announces each break 30 seconds ahead. Once per break you can put it off for five minutes.
+- Waits during calls, films, games and presentations, and starts over when you were away for five minutes.
+- Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light.
+- Works without a camera too. The number squats ahead of you, on your honor.
+- Lets you out at any time: hold `Esc` for three seconds.
+- Can be turned off in one step, with **Quit and stay off** in the menu next to the clock.
