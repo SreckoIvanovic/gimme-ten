@@ -35,6 +35,7 @@ public partial class App : Application
         }
 
         Motion.ForcedOff = _options.NoAnimations;
+        Screens.Halved = _options.TwoScreens;
         string folder = _options.DataFolder ?? DefaultFolder();
         if (_options.After is { } process) WaitForEnd(process);
         if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne(_options.DataFolder)) { Shutdown(); return; }

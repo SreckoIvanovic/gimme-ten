@@ -25,6 +25,33 @@ public class WholeBreakTests : TempFolder
     }
 }
 
+public class TwoScreensTests : TempFolder
+{
+    [Fact]
+    public Task All_screens_are_covered() => Task.WhenAll(
+        AllAreCovered("Shutter"),  // in a window that moves
+        AllAreCovered("Bridges")); // in one that can be seen through at first
+
+    private async Task AllAreCovered(string look)
+    {
+        Write($@"{look}\settings.json", $$"""{ "Scene": "{{look}}", "Theme": "{{look}}" }""");
+        using var app = new HiddenApp(Path.Combine(Folder, look), "--demo", "--no-camera", "--two-screens");
+
+        await app.Wrote("Camera on");
+        await Task.Delay(3000); // until everything has come all the way
+        var covers = app.Windows("Gimme Ten").OrderBy(c => c.X).ToList();
+
+        Assert.Equal(2, covers.Count);
+        Assert.Equal(covers[0], covers[1] with { X = covers[0].X, Width = covers[0].Width }); // side by side
+        Assert.Equal(covers[0].X + covers[0].Width, covers[1].X);
+        await app.Wrote($"Covering {covers[0].Width}x{covers[0].Height} at 0,0 and {covers[1].Width}x{covers[1].Height} at {covers[1].X},0");
+
+        Assert.Equal(0, await app.Ended());
+        await app.Wrote("Break ended: Completed, 3 squats");
+        Assert.DoesNotContain(app.Log, l => l.Text.Contains("error"));
+    }
+}
+
 public class SilentCameraTests : TempFolder
 {
     [Fact]

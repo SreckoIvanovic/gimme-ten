@@ -28,6 +28,8 @@ public sealed record AppOptions
     public bool Fail { get; init; }
     /// <summary>As if animations were turned off in Windows.</summary>
     public bool NoAnimations { get; init; }
+    /// <summary>As if the two halves of the screen were two screens.</summary>
+    public bool TwoScreens { get; init; }
     /// <summary>Keeps settings, statistics and the log in this folder instead of the usual one.</summary>
     public string? DataFolder { get; init; }
     /// <summary>
@@ -53,6 +55,7 @@ public sealed record AppOptions
                 case "--hang": options = options with { Hang = true }; break;
                 case "--fail": options = options with { Fail = true }; break;
                 case "--no-animations": options = options with { NoAnimations = true }; break;
+                case "--two-screens": options = options with { TwoScreens = true }; break;
                 case "--no-camera":
                     // A typo must never end in opening the camera.
                     if (!Enum.TryParse(value ?? nameof(FakeCamera.Squats), ignoreCase: true, out FakeCamera fake)) unknown.Add(args[i]);

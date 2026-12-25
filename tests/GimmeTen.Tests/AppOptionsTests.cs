@@ -16,9 +16,9 @@ public class AppOptionsTests
     [Fact]
     public void Everything_given()
     {
-        var o = AppOptions.Parse(["--demo", "--no-camera=busy", "--mute", "--hang", "--fail", "--no-animations", "--camera-check", "--data", @"C:\some folder"]);
+        var o = AppOptions.Parse(["--demo", "--no-camera=busy", "--mute", "--hang", "--fail", "--no-animations", "--two-screens", "--camera-check", "--data", @"C:\some folder"]);
 
-        Assert.True(o.Demo && o.Mute && o.Hang && o.Fail && o.NoAnimations && o.CameraCheck);
+        Assert.True(o.Demo && o.Mute && o.Hang && o.Fail && o.NoAnimations && o.TwoScreens && o.CameraCheck);
         Assert.Equal(FakeCamera.Busy, o.NoCamera);
         Assert.Equal(@"C:\some folder", o.DataFolder);
         Assert.Empty(o.Unknown);

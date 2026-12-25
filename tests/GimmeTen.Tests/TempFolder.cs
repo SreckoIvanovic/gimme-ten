@@ -7,8 +7,8 @@ public abstract class TempFolder : IDisposable
 
     protected string Write(string name, string content)
     {
-        Directory.CreateDirectory(Folder);
         string path = Path.Combine(Folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;
     }

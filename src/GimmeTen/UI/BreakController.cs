@@ -167,9 +167,10 @@ internal sealed class BreakController
 
     private void CoverScreens()
     {
-        var screens = System.Windows.Forms.Screen.AllScreens;
+        var screens = Screens.All;
         bool animations = Motion.On;
-        foreach (var screen in screens.OrderBy(s => s.Primary ? 0 : 1))
+        Log.Write("Covering " + string.Join(" and ", screens.Select(s => $"{s.Width}x{s.Height} at {s.X},{s.Y}")));
+        foreach (var screen in screens)
         {
             IScene scene;
             if (_covers.Count == 0)
@@ -180,12 +181,9 @@ internal sealed class BreakController
                 scene = _view.Scene;
             }
             else _others.Add(scene = SceneViews.New(_session, alone: true));
-            var b = screen.Bounds;
-            // A blind starts out above its screen. If there is another screen up there, it would slide across that one.
-            var above = new System.Drawing.Rectangle(b.X, b.Y - b.Height, b.Width, b.Height);
-            bool moves = animations && (scene.MovesItself || !screens.Any(s => s.Bounds.IntersectsWith(above)));
+            bool moves = animations && (scene.MovesItself || Screens.IsFreeAbove(screen, screens));
             if (moves) scene.Enter();
-            var cover = new CoverWindow(new Int32Rect(b.X, b.Y, b.Width, b.Height), _covers.Count == 0 ? _view : (FrameworkElement)scene, scene, moves);
+            var cover = new CoverWindow(screen, _covers.Count == 0 ? _view : (FrameworkElement)scene, scene, moves);
             _covers.Add(cover);
             cover.Come();
         }
@@ -196,7 +194,7 @@ internal sealed class BreakController
     private void OnScreensChanged(object? sender, EventArgs e) => _ui.BeginInvoke(() =>
     {
         if (_ended || _session.Phase == BreakPhase.Over) return;
-        Log.Write("Screens changed, covering them again");
+        Log.Write("The screens changed");
         var old = _covers.ToArray();
         _covers.Clear();
         _others.Clear();

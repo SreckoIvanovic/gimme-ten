@@ -359,3 +359,36 @@ public class AppControllerTests
     public void Tomorrow_starts_at_five(int hour, int day) =>
         Assert.Equal(new DateTime(2026, 12, day, 5, 0, 0), AppController.Tomorrow(new DateTime(2026, 12, 24, hour, 30, 0)));
 }
+
+public class ScreensTests
+{
+    private static readonly System.Windows.Int32Rect Main = new(0, 0, 1920, 1080);
+
+    [Theory]
+    [InlineData(0, -1080, 1920, 1080, false)]   // right above it
+    [InlineData(-300, -1440, 2560, 1440, false)] // larger, and a bit to the left
+    [InlineData(1900, -900, 1600, 900, false)]  // only a corner of it
+    [InlineData(1920, 0, 1920, 1080, true)]     // on the right
+    [InlineData(1920, -500, 1080, 1920, true)]  // on the right, upright
+    [InlineData(0, 1080, 1920, 1080, true)]     // below
+    [InlineData(-1920, -1080, 1920, 1080, true)] // above, but touching only at a corner
+    public void A_blind_never_slides_across_another_screen(int x, int y, int width, int height, bool free)
+    {
+        var other = new System.Windows.Int32Rect(x, y, width, height);
+
+        Assert.Equal(free, Screens.IsFreeAbove(Main, [Main, other]));
+        Assert.True(Screens.IsFreeAbove(Main, [Main]));
+    }
+
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(1367)]
+    public void Two_halves_are_a_whole(int width)
+    {
+        var halves = Screens.Halves(new(100, 50, width, 768));
+
+        Assert.Equal((100, 50, 768), (halves[0].X, halves[0].Y, halves[0].Height));
+        Assert.Equal((100 + halves[0].Width, 50, 768), (halves[1].X, halves[1].Y, halves[1].Height));
+        Assert.Equal(width, halves[0].Width + halves[1].Width);
+    }
+}

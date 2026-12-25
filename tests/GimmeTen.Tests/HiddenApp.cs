@@ -81,6 +81,22 @@ internal sealed class HiddenApp : IDisposable
         return done.Task;
     }
 
+    /// <summary>Where its windows with this title are, as far as they can be seen, in real pixels.</summary>
+    public IReadOnlyList<System.Windows.Int32Rect> Windows(string title)
+    {
+        var found = new List<System.Windows.Int32Rect>();
+        EnumDesktopWindows(_desktop, (window, _) =>
+        {
+            var text = new StringBuilder(100);
+            _ = GetWindowText(window, text, text.Capacity);
+            _ = GetWindowThreadProcessId(window, out int process);
+            if (process == _app.Id && IsWindowVisible(window) && text.ToString() == title && GetWindowRect(window, out var r))
+                found.Add(new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     /// <summary>What it has written into its log until now.</summary>
     public IReadOnlyList<(DateTime At, string Text)> Log
     {
@@ -150,6 +166,13 @@ internal sealed class HiddenApp : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct PROCESS_INFORMATION { public IntPtr Process, Thread; public int ProcessId, ThreadId; }
 
+    private struct RECT { public int Left, Top, Right, Bottom; }
+    private delegate bool WindowFound(IntPtr window, IntPtr nothing);
+
+    [DllImport("user32.dll")] private static extern bool EnumDesktopWindows(IntPtr desktop, WindowFound found, IntPtr nothing);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] private static extern int GetWindowThreadProcessId(IntPtr window, out int process);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RECT place);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
     [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
