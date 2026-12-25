@@ -37,8 +37,8 @@ public static bool Scale(int steps) { return SystemParametersInfoW(0x009F, steps
 
 function Get-Size { '{0}x{1}' -f [Native.Windows]::GetSystemMetrics(0), [Native.Windows]::GetSystemMetrics(1) }
 
-# The cover has to be exactly as large as the screen, and there may only be one.
-function Test-Cover($App) {
+# Every screen has to have a cover that is exactly as large, and there may be no others.
+function Test-Covers($App, [string[]]$Screens = "$(Get-Size) at 0,0") {
     $covers = @()
     $window = [IntPtr]::Zero
     while (($window = [Native.Windows]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, 'Gimme Ten')) -ne [IntPtr]::Zero) {
@@ -47,22 +47,22 @@ function Test-Cover($App) {
         if ($process -ne $App.Id -or -not [Native.Windows]::IsWindowVisible($window)) { continue }
         $area = New-Object Native.Windows+Area
         $null = [Native.Windows]::GetWindowRect($window, [ref]$area)
-        $covers += '{0}x{1} at {2},{3} with {4} dots per inch' -f ($area.Right - $area.Left), ($area.Bottom - $area.Top), $area.Left, $area.Top, [Native.Windows]::GetDpiForWindow($window)
+        $covers += '{0}x{1} at {2},{3}' -f ($area.Right - $area.Left), ($area.Bottom - $area.Top), $area.Left, $area.Top
+        $scale = [Native.Windows]::GetDpiForWindow($window) / 96
     }
-    "The screen is $(Get-Size), and the cover $($covers -join ' and ')"
-    Assert ($covers.Count -eq 1 -and $covers[0].StartsWith("$(Get-Size) at 0,0 ")) 'The cover does not fit.'
+    "The screen is $(Get-Size), and covered by $(($covers | Sort-Object) -join ' and '), at $('{0:p0}' -f $scale)"
+    Assert ("$($covers | Sort-Object)" -eq "$($Screens | Sort-Object)") 'The covers do not fit.'
 }
 
 # A break in which something happens after three seconds.
-function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Change) {
+function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Change, [string[]]$Switches = @()) {
     "--- $Name"
     $script:data = New-Folder
     @{ Scene = $Theme; Theme = $Theme } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
-    $app = Start-App '--demo', '--mute'
+    $app = Start-App (@('--demo', '--mute') + $Switches)
     try {
         Wait-Log 'Keyboard taken' 15
         Wait-Seconds 3
-        Test-Cover $app
         . $Change
         Wait-Until { $app.HasExited } 60 'The break did not end.'
         Assert ((Measure-Log "Break ended: $End") -eq 1) "The break did not end as '$End'."
@@ -78,24 +78,29 @@ function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Change) {
 "The screen is $(Get-Size) at first."
 Invoke-Break 'a larger screen' 'Completed, 3 squats' {
     Save-Screen 'screens-1-before'
+    Test-Covers $app
     Assert ([Native.Display]::Resize(1920, 1080)) 'This computer has no such resolution.'
-    Wait-Log 'Screens changed, covering them again' 5
+    Wait-Log 'Covering 1920x1080 at 0,0' 5
     Wait-Seconds 2
     Save-Screen 'screens-2-larger'
-    Test-Cover $app
+    Test-Covers $app
 }
+Invoke-Break 'the same one as two screens' 'Completed, 3 squats' {
+    Save-Screen 'screens-3-two'
+    Test-Covers $app '960x1080 at 0,0', '960x1080 at 960,0'
+} -Switches '--two-screens'
 Invoke-Break 'everything half as large again' 'Completed, 3 squats' {
     Assert ([Native.Display]::Scale(2)) 'Windows does not change the scale.'
     Wait-Seconds 3
-    Save-Screen 'screens-3-scaled'
-    Test-Cover $app
+    Save-Screen 'screens-4-scaled'
+    Test-Covers $app
 }
 Invoke-Break 'a smaller screen, and the usual scale' 'Completed, 3 squats' {
     Assert ([Native.Display]::Scale(0)) 'Windows does not change the scale.'
     Assert ([Native.Display]::Resize(1280, 720)) 'This computer has no such resolution.'
     Wait-Seconds 3
-    Save-Screen 'screens-4-smaller'
-    Test-Cover $app
+    Save-Screen 'screens-5-smaller'
+    Test-Covers $app
 }
 Invoke-Break 'locking the computer' 'Interrupted, \d squats' {
     Assert ([Native.Display]::LockWorkStation()) 'Windows does not lock the computer.'
