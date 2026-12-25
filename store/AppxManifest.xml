@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The package for the Microsoft Store. Build-Msix.ps1 fills in the version from GimmeTen.csproj.
+  Identity: Partner Center gives the name once it is reserved (Product management > Product identity). Until then it is a placeholder.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity
+    Name="SreckoIvanovic.GimmeTen"
+    Publisher="CN=63834127-8703-491B-AA4A-8EB57F3D1C79"
+    Version="$VERSION$"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Gimme Ten</DisplayName>
+    <PublisherDisplayName>Srecko Ivanovic</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="GimmeTen" Executable="GimmeTen.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Gimme Ten"
+        Description="Covers your screen every 45 minutes until you do ten squats."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Start with Windows. The app asks for it when it is opened for the first time. The TaskId is also in AutoStart.cs. -->
+        <desktop:Extension Category="windows.startupTask" Executable="GimmeTen.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="GimmeTenStartup" Enabled="false" DisplayName="Gimme Ten" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <!-- There is no internetClient, because the app never goes online. -->
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="webcam" />
+  </Capabilities>
+</Package>

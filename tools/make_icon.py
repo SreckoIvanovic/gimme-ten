@@ -1,4 +1,4 @@
-"""Draws the app icon: src/GimmeTen/Assets/GimmeTen.ico and GimmeTen.png.
+"""Draws the app icon: src/GimmeTen/Assets/GimmeTen.ico and GimmeTen.png, and a large one for the Store, store/Logo.png.
 
     python tools/make_icon.py        (needs Pillow, and Windows for the font)
 
@@ -9,7 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ASSETS = Path(__file__).resolve().parent.parent / "src" / "GimmeTen" / "Assets"
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "src" / "GimmeTen" / "Assets"
 FONT = "C:/Windows/Fonts/bahnschrift.ttf"
 
 SLAT_TOP, SLAT_BOTTOM, EDGE = (45, 64, 71), (30, 44, 50), (66, 88, 96)
@@ -79,4 +80,5 @@ if __name__ == "__main__":
     images = [icon(n) for n in sizes]
     images[-1].save(ASSETS / "GimmeTen.png")
     images[-1].save(ASSETS / "GimmeTen.ico", sizes=[(n, n) for n in sizes], append_images=images[:-1])
-    print("saved", ", ".join(map(str, sizes)))
+    icon(BIG[0]).save(ROOT / "store" / "Logo.png", optimize=True)
+    print("saved", ", ".join(map(str, [*sizes, BIG[0]])))

@@ -83,6 +83,7 @@ public partial class App : Application
         // Otherwise an app that hung once would be gone until the next sign-in. But if it hangs again, it had better stay away.
         if (_options.After == null) BreakController.Closing += StartAgain;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateLook); // maybe a contrast theme
+        _ = CameraAccess.CheckAsync(ask: false);
         if (!_settings.Current.Welcomed) Welcome();
     }
 
