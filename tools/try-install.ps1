@@ -10,11 +10,6 @@ $data = Join-Path $env:APPDATA 'GimmeTen'
 $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Gimme Ten.lnk'
 $windows = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
 
-function Assert([bool]$Fine, [string]$Problem) { if (-not $Fine) { throw $Problem } }
-function Wait-Until([scriptblock]$Fine, [string]$Problem) {
-    for ($i = 0; $i -lt 60; $i++) { if (& $Fine) { return }; Start-Sleep -Milliseconds 500 }
-    throw $Problem
-}
 function Install { cmd.exe /c "$root\Install.cmd < nul" } # it waits for a key at the end
 function Get-Installed { Get-Process GimmeTen -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } }
 function Get-Value([string]$Key, [string]$Name) { (Get-ItemProperty "$windows\$Key" -ErrorAction SilentlyContinue).$Name }
@@ -23,12 +18,12 @@ function Get-Files { Get-FileHash (Join-Path $data 'settings.json'), (Join-Path 
 Assert (-not (Test-Path $dest) -and -not (Test-Path $data)) 'It is installed already.'
 '--- from scratch'
 Install
-Wait-Until { Get-Installed } 'The installed app does not run.'
+Wait-Until { Get-Installed } 30 'The installed app does not run.'
 $app = Get-Installed
 $window = Wait-Window $app 'Gimme Ten'
 Save-Screen 'installed'
 (Find-Part $window 'No, see you in 45 minutes')[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-Wait-Until { (Get-Value 'Run' 'GimmeTen') -eq "`"$Exe`"" } 'It will not start with Windows.'
+Wait-Until { (Get-Value 'Run' 'GimmeTen') -eq "`"$Exe`"" } 10 'It will not start with Windows.'
 $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
 Assert ($target -eq $Exe) "The shortcut leads to '$target'."
 "Installed apps: $(Get-Value 'Uninstall\GimmeTen' 'DisplayName') $(Get-Value 'Uninstall\GimmeTen' 'DisplayVersion'), $([int]((Get-Value 'Uninstall\GimmeTen' 'EstimatedSize') / 1KB)) MB"
@@ -45,14 +40,14 @@ Assert ($app.MainWindowHandle -eq [IntPtr]::Zero) 'It opened a window by itself.
 Start-Process $shortcut
 $window = Wait-Window $app 'Gimme Ten settings'
 (Find-Part $window 'Theme: Lift')[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
-Wait-Until { (Get-Content (Join-Path $data 'settings.json') -Raw) -match '"Lift"' } 'The theme was not kept.'
+Wait-Until { (Get-Content (Join-Path $data 'settings.json') -Raw) -match '"Lift"' } 10 'The theme was not kept.'
 Save-Screen 'installed-settings'
 Assert (@(Get-Installed).Count -eq 1) 'There are two of them.'
 
 '--- a newer one, while it runs'
 $before = Get-Files
 Install
-Wait-Until { Get-Installed | Where-Object Id -ne $app.Id } 'The newer one does not run.'
+Wait-Until { Get-Installed | Where-Object Id -ne $app.Id } 30 'The newer one does not run.'
 Assert $app.HasExited 'The old one still runs.'
 Start-Sleep 4
 $app = Get-Installed
@@ -65,7 +60,7 @@ Show-Log
 '--- removing it, with nobody there'
 $removing = Start-Process cmd.exe -ArgumentList "/c $(Get-Value 'Uninstall\GimmeTen' 'QuietUninstallString')" -PassThru
 Assert $removing.WaitForExit(60000) 'It waits for somebody.'
-Wait-Until { -not (Test-Path $dest) } 'The app is still there.'
+Wait-Until { -not (Test-Path $dest) } 30 'The app is still there.'
 Assert $app.HasExited 'The app still runs.'
 foreach ($what in $data, $shortcut, "$windows\Uninstall\GimmeTen") { Assert (-not (Test-Path $what)) "$what is still there." }
 Assert ($null -eq (Get-Value 'Run' 'GimmeTen')) 'It still starts with Windows.'

@@ -8,11 +8,41 @@ Add-Type -Namespace Native -Name Windows -MemberDefinition @'
 [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr window, out int process);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr how);
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int what);
+[DllImport("user32.dll")] public static extern int GetWindowRect(IntPtr window, out Area area);
+[DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr window);
+public struct Area { public int Left, Top, Right, Bottom; }
 '@
+$null = [Native.Windows]::SetProcessDpiAwarenessContext([IntPtr](-4)) # real pixels, whatever the scale of the screen is
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 if ($Pictures) {
     New-Item -ItemType Directory -Force $Pictures | Out-Null
     $Pictures = Resolve-Path $Pictures
+}
+
+function Assert([bool]$Fine, [string]$Problem) { if (-not $Fine) { throw $Problem } }
+
+$Meanwhile = { } # what to do again and again while waiting
+function Wait-Until([scriptblock]$Fine, [double]$Limit, [string]$Problem) {
+    $waiting = [Diagnostics.Stopwatch]::StartNew()
+    while (-not (& $Fine)) {
+        if ($waiting.Elapsed.TotalSeconds -gt $Limit) { throw $Problem }
+        & $Meanwhile
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Wait-Seconds([double]$Seconds) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Wait-Until { $clock.Elapsed.TotalSeconds -ge $Seconds } ($Seconds + 60) 'The clock stands still.'
+}
+
+# Until something is in the log this many times.
+function Wait-Log([string]$Text, [double]$Seconds, [int]$Times = 1) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Wait-Until { (Measure-Log $Text) -ge $Times } $Seconds "'$Text' was not in the log $Times times after $Seconds seconds."
+    '{0,5:0.0} s until: {1}' -f $clock.Elapsed.TotalSeconds, (@(Get-Log $Text)[$Times - 1] -replace '^\S+ \S+\s+')
 }
 
 function New-Folder {
@@ -23,10 +53,9 @@ function New-Folder {
 
 function Save-Screen([string]$Name) {
     if (-not $Pictures) { return }
-    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
+    $picture = New-Object Drawing.Bitmap ([Native.Windows]::GetSystemMetrics(0)), ([Native.Windows]::GetSystemMetrics(1))
     $graphics = [Drawing.Graphics]::FromImage($picture)
-    $graphics.CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
+    $graphics.CopyFromScreen([Drawing.Point]::Empty, [Drawing.Point]::Empty, $picture.Size)
     $picture.Save((Join-Path $Pictures "$Name.png"))
     $graphics.Dispose(); $picture.Dispose()
 }

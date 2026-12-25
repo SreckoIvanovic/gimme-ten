@@ -103,6 +103,8 @@ jobs:
         run: ./tools/try-app.ps1 -Exe publish/GimmeTen.exe -Pictures pictures
       - name: Installing it, a newer one while it runs, and removing it
         run: ./tools/try-install.ps1 -Pictures pictures
+      - name: Another resolution, another scale and a locked computer, all in the middle of a break
+        run: ./tools/try-screens.ps1 -Exe publish/GimmeTen.exe -Theme ${{ matrix.os == 'windows-2022' && 'Bridges' || 'Shutter' }} -Pictures pictures
       - name: Keep pictures of the screen
         if: always()
         uses: actions/upload-artifact@v7
