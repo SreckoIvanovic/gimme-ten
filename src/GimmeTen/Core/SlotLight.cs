@@ -29,6 +29,13 @@ public sealed class SlotLight(int rows, int slots, int parts = 1)
         }
     }
 
+    /// <summary>All slots of an area.</summary>
+    public void Fill(Cells area, double light)
+    {
+        for (int r = area.Row; r < area.Row + area.Rows; r++)
+            for (int c = area.Column * parts; c < (area.Column + area.Columns) * parts; c++) Raise(r, c, light);
+    }
+
     /// <summary>The slots all around an area, like light around the edges of a picture.</summary>
     public void Surround(Cells area, double light)
     {

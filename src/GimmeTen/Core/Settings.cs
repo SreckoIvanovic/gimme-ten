@@ -14,6 +14,8 @@ public sealed class Settings
     public bool Sound { get; set; } = true;
     /// <summary>False: only the number, without the camera picture.</summary>
     public bool ShowCamera { get; set; } = true;
+    /// <summary>Name of one of the <see cref="Themes"/>.</summary>
+    public string Theme { get; set; } = Themes.Shutter.Name;
     /// <summary>Id of the chosen camera; empty = pick one.</summary>
     public string Camera { get; set; } = "";
     /// <summary>The camera that saw the last finished break. It is tried first when none is chosen.</summary>
@@ -27,6 +29,7 @@ public sealed class Settings
     {
         IntervalMinutes = Math.Clamp(IntervalMinutes, 1, 480);
         Squats = Math.Clamp(Squats, 1, 50);
+        Theme ??= Themes.Shutter.Name;
         Camera ??= "";
         LastGoodCamera ??= "";
         return this;

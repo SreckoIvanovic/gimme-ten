@@ -10,5 +10,6 @@ The first version.
 - Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light.
 - Works without a camera too. The number squats ahead of you, on your honor.
 - Lets you out at any time: hold `Esc` for three seconds.
+- Comes in eight themes, each another kind of blind. You choose one in the settings.
 - Follows the contrast themes and the text size of Windows.
 - Can be turned off in one step, with **Quit and stay off** in the menu next to the clock.

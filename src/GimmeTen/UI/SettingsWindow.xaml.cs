@@ -22,7 +22,7 @@ internal partial class SettingsWindow : Window
         Look.Update();
         InitializeComponent();
         TitleBar.Follow(this);
-        Look.Grow(this, Rows);
+        Place();
         VersionText.Text = $"Gimme Ten {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} - If something hurts, skip the break.";
         AddChoices(IntervalChoices, IntervalLabel, Settings.IntervalChoices, (s, v) => s.IntervalMinutes = v);
         AddChoices(SquatChoices, SquatsLabel, Settings.SquatChoices, (s, v) => s.Squats = v);
@@ -30,7 +30,12 @@ internal partial class SettingsWindow : Window
         ShowValues(settings.Current);
         ShowStats();
         settings.Changed += ShowValues;
-        Closed += (_, _) => settings.Changed -= ShowValues;
+        Look.Updated += Place;
+        Closed += (_, _) =>
+        {
+            settings.Changed -= ShowValues;
+            Look.Updated -= Place;
+        };
         Loaded += async (_, _) =>
         {
             AutoStartSwitch.IsChecked = await AutoStart.IsOnAsync();
@@ -41,6 +46,19 @@ internal partial class SettingsWindow : Window
 
     /// <summary>"Try 3 squats".</summary>
     public event Action? TryWanted;
+
+    /// <summary>The themes are on the right if there is room. With a contrast theme they would change nothing, so they aren't there.</summary>
+    private void Place()
+    {
+        bool offered = Look.Contrast == null, beside = offered && (Rows.Width + ThemePicker.WidthBeside) * Look.TextScale <= Look.AskScreen().Width;
+        ThemePicker.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+        ThemePicker.Beside = beside;
+        Grid.SetColumn(ThemePicker, beside ? 1 : 0);
+        Grid.SetRow(ThemePicker, beside ? 0 : 1);
+        Grid.SetRowSpan(ThemePicker, beside ? 3 : 1);
+        All.Width = beside ? Rows.Width + ThemePicker.WidthBeside : Rows.Width;
+        Look.Grow(this, All);
+    }
 
     private void AddChoices(Panel row, TextBlock label, int[] values, Action<Settings, int> set)
     {
@@ -64,6 +82,7 @@ internal partial class SettingsWindow : Window
         SoundSwitch.IsChecked = s.Sound;
         ShowCameraSwitch.IsChecked = s.ShowCamera;
         CameraPicker.SelectedItem = CameraPicker.Items.Cast<CameraInfo>().FirstOrDefault(c => c.Id == s.Camera, Automatic);
+        ThemePicker.Show(Themes.Named(s.Theme), s.Squats);
         _showing = false;
     }
 
@@ -103,6 +122,8 @@ internal partial class SettingsWindow : Window
     {
         if (!_showing && CameraPicker.SelectedItem is CameraInfo camera) _settings.Change(s => s.Camera = camera.Id);
     }
+
+    private void Theme_Picked(Theme theme) => _settings.Change(s => s.Theme = theme.Name);
 
     private void Try_Click(object sender, RoutedEventArgs e) => TryWanted?.Invoke();
 }

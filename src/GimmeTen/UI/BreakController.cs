@@ -78,6 +78,7 @@ internal sealed class BreakController
         Dog.Arm();
         NativeMethods.KeepScreenOn(true);
         CoverScreens();
+        Log.Write("Theme: " + (Look.Contrast == null ? Look.Theme.Name : "contrast"));
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnScreensChanged;
         CompositionTarget.Rendering += OnRendering;
         _timer.Tick += (_, _) => Frame(); // keeps going when nothing is being drawn

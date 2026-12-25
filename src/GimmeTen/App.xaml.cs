@@ -44,6 +44,8 @@ public partial class App : Application
         _settings = new SettingsStore(Path.Combine(folder, "settings.json"), Log.Write);
         _stats = new StatsStore(Path.Combine(folder, "stats.json"), Log.Write);
         _sounds = new Sounds(() => _settings.Current.Sound && !_options.Mute);
+        Look.AskTheme = () => Themes.Named(_settings.Current.Theme);
+        _settings.Changed += s => { if (Themes.Named(s.Theme) != Look.Theme) UpdateLook(); };
 
         if (_options.CameraCheck) CheckCamera(folder);
         else if (_options.Demo) RunDemo();
@@ -62,9 +64,14 @@ public partial class App : Application
         _controller.Tray.SettingsWanted += ShowSettings;
         ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
         _controller.Start();
-        // Somebody turned a contrast theme on or off: an open window follows at once, but a break ends in the colours it began with.
-        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(() => { if (_controller is { OnBreak: false }) Look.Update(); });
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateLook); // maybe a contrast theme
         if (!_settings.Current.Welcomed) Welcome();
+    }
+
+    /// <summary>An open window follows at once, but a break ends in the colours it began with.</summary>
+    private void UpdateLook()
+    {
+        if (_controller is not { OnBreak: true }) Look.Update();
     }
 
     private void Welcome()

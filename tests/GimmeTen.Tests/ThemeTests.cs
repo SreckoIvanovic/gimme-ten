@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using GimmeTen.UI;
 
@@ -111,7 +112,7 @@ public class ThemeTests : TempFolder
         foreach (var (width, height, scale) in new[] { (1920, 1080, 1.25), (1366, 768, 1), (2560, 1600, 1.5) }) LookTests.IsSharp(width, height, scale);
     });
 
-    /// <summary>A blind can also show another theme than the one in use.</summary>
+    /// <summary>In the settings and in the README all of them hang next to each other.</summary>
     [Fact]
     public async Task A_sample_looks_like_the_real_one()
     {
@@ -130,4 +131,74 @@ public class ThemeTests : TempFolder
             }
         }
     }
+
+    // ---- choosing one --------------------------------------------------------------------------------------------
+
+    private static RadioButton[] Samples(SettingsWindow window) => [.. window.ThemePicker.Samples.Children.Cast<RadioButton>()];
+    private static string Chosen(SettingsWindow window) => Samples(window).Single(s => s.IsChecked == true).Tag is Theme theme ? theme.Name : "";
+
+    [Fact]
+    public Task Choosing_one_changes_everything_at_once() => Ui.Run(() =>
+    {
+        string file = Path.Combine(Folder, "settings.json");
+        var settings = new SettingsStore(file);
+        Look.AskTheme = () => Themes.Named(settings.Current.Theme); // the same two lines as in App.xaml.cs
+        settings.Changed += _ => Look.Update();
+        try
+        {
+            var window = new SettingsWindow(settings, new StatsStore(Path.Combine(Folder, "stats.json")));
+            Assert.Equal("Shutter", Chosen(window));
+
+            Samples(window).Single(s => ((Theme)s.Tag).Name == "Neon").IsChecked = true;
+
+            Assert.Equal("Neon", Chosen(window));
+            Assert.Equal(Look.Of(Themes.Neon.Chalk), ((SolidColorBrush)window.Foreground).Color);
+            Assert.Equal(Themes.Neon.About, window.ThemePicker.About.Text);
+            Assert.Equal([Themes.Neon], window.ThemePicker.Opening.Children.Cast<Blind>().Select(b => b.Theme));
+            Assert.Equal("Neon", new SettingsStore(file).Current.Theme); // also after a restart
+        }
+        finally
+        {
+            Look.AskTheme = () => Themes.Shutter;
+            Look.Update();
+        }
+    });
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1.5, true)]
+    [InlineData(2.25, false)]
+    public Task The_samples_are_next_to_the_list_or_in_it(double text, bool beside) => Ui.RunWith(null, text, () =>
+    {
+        var window = Settings();
+        var inside = Ui.Inside(window);
+        inside.MaxHeight = double.PositiveInfinity; // as if it was scrolled all the way down
+        var size = Ui.Measure(inside, new Size(1536, double.PositiveInfinity), 1);
+        Ui.Fit(inside, (int)size.Width, (int)size.Height, 1);
+        Ui.Draw(inside, $"text-{text * 100}-settings-all", 1);
+
+        Assert.Equal(beside, window.ThemePicker.Beside);
+        Assert.InRange(size.Width, 546 * text - 1, 1536);
+        var picker = new Rect(window.ThemePicker.TranslatePoint(new Point(), window.All), window.ThemePicker.RenderSize);
+        Assert.Equal(beside ? 548 : 0, picker.X, 0.5);
+        Assert.Equal(beside ? 0 : window.Rows.ActualHeight, picker.Y, 0.5);
+        Assert.All(Samples(window), s =>
+        {
+            var sample = new Rect(s.TranslatePoint(new Point(), window.All), s.RenderSize);
+            Assert.True(picker.Contains(sample), $"{((Theme)s.Tag).Name}: {sample} in {picker}");
+            Assert.True(((FrameworkElement)s.Content).ActualWidth < s.ActualWidth, "There is no room between two samples");
+        });
+    });
+
+    /// <summary>It has only four colours, so all themes would look the same.</summary>
+    [Fact]
+    public Task In_a_contrast_theme_there_is_nothing_to_choose() => Ui.RunWith(new(Colors.Black, Colors.White, Colors.Cyan, Colors.Black), 1, () =>
+    {
+        var window = Settings();
+
+        Assert.Equal(Visibility.Collapsed, window.ThemePicker.Visibility);
+        Assert.Equal(window.Rows.Width, window.All.Width);
+    });
+
+    private SettingsWindow Settings() => new(new SettingsStore(Path.Combine(Folder, "settings.json")), new StatsStore(Path.Combine(Folder, "stats.json")));
 }
