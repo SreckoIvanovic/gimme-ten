@@ -59,7 +59,7 @@
                     </StackPanel>
                 </CheckBox>
                 <!-- They come from the menu next to the clock, "Never wait for this again". Here they can be taken back. -->
-                <ItemsControl x:Name="Exceptions" Focusable="False">
+                <ItemsControl x:Name="Exceptions" Focusable="False" AutomationProperties.Name="Never waits when">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource Row}" Padding="48,8,24,8">
@@ -97,7 +97,7 @@
                 <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" MinHeight="50"/>
             </StackPanel>
             <!-- On the right, or between the two when the screen is too narrow for that. -->
-            <ui:ThemePicker x:Name="ThemePicker" Picked="Theme_Picked"/>
+            <ui:ThemePicker x:Name="ThemePicker" Picked="Theme_Picked" AutomationProperties.Name="Theme"/>
             <Border Grid.Row="3" Style="{StaticResource RailBar}">
                 <DockPanel LastChildFill="False">
                     <TextBlock x:Name="VersionText" Style="{StaticResource Small}" Margin="0" VerticalAlignment="Center"/>

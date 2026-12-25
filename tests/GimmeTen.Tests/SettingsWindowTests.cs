@@ -87,6 +87,27 @@ public class SettingsWindowTests : TempFolder
         }
     });
 
+    private static IEnumerable<AutomationPeer> Below(AutomationPeer peer) => (peer.GetChildren() ?? []).SelectMany(p => Below(p).Prepend(p));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_screen_reader_finds_nothing_without_a_name(bool welcome) => Ui.Run(() =>
+    {
+        var settings = Store();
+        settings.Change(s => s.NeverWaitWhen = [Obs]);
+        new StatsStore(Path.Combine(Folder, "stats.json")).Record(BreakOutcome.Completed, 10, DateTime.Now);
+        var content = Ui.Inside(welcome ? new WelcomeWindow(settings.Current) : Open(settings));
+        Ui.Fit(content, 1200, 900, 1);
+        var window = All<UIElement>(content).Select(UIElementAutomationPeer.CreatePeerForElement).First(p => p != null);
+
+        var parts = Below(window).ToArray();
+        Assert.Contains(parts, p => p.GetAutomationControlType() == AutomationControlType.Button);
+        var nameless = parts.Where(p => string.IsNullOrWhiteSpace(p.GetName())).Select(p => p.GetAutomationControlType()).ToHashSet();
+        nameless.Remove(AutomationControlType.ScrollBar);
+        Assert.Empty(nameless);
+    });
+
     [Fact]
     public Task What_breaks_never_wait_for_can_be_taken_back() => Ui.Run(() =>
     {
