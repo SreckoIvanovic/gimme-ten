@@ -13,13 +13,13 @@ from PIL import Image
 PER_SECOND = 25  # as in FilmTests.cs
 
 
-def make(frames: list[Path], out: Path, width: int) -> str:
+def make(frames: list[Path], out: Path, width: int, quality: int) -> str:
     pictures = []
     for frame in frames:
         picture = Image.open(frame).convert("RGB")
         pictures.append(picture.resize((width, round(picture.height * width / picture.width)), Image.LANCZOS))
     out.parent.mkdir(parents=True, exist_ok=True)
-    pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // PER_SECOND, loop=0, quality=84, method=4)
+    pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // PER_SECOND, loop=0, quality=quality, method=4)
     return f"{out}: {len(pictures)} frames, {out.stat().st_size / 1e6:.1f} MB"
 
 
@@ -29,6 +29,8 @@ if __name__ == "__main__":
     for path in sorted(Path(sys.argv[1]).glob("movie-*.png")):
         films.setdefault(re.fullmatch(r"movie-(?:(\w+)-)?\d+", path.stem)[1] or "", []).append(path)
     with ProcessPoolExecutor(6) as pool:
-        jobs = [pool.submit(make, frames, folder / (f"scenes/{scene.lower()}.webp" if scene else "break.webp"), 480 if scene else 960) for scene, frames in films.items()]
+        # The scenes are smaller, and made of flat shapes that don't need much.
+        jobs = [pool.submit(make, frames, folder / "scenes" / f"{scene.lower()}.webp", 480, 70) if scene else pool.submit(make, frames, folder / "break.webp", 960, 84)
+                for scene, frames in films.items()]
         for job in jobs:
             print(job.result())

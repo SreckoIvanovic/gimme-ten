@@ -37,10 +37,19 @@ comes down like a blind, you do ten squats, and it goes back up.
   number squats ahead of you at an easy pace.
 - **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
   no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
-- **Made to be read from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a
+- **Made to be read from two metres.** One big number and a few words. It can also be used without a mouse and with a
   screen reader, and it follows the contrast themes and the text size of Windows.
-- **Eight themes.** Each is another kind of blind with something else behind it. Except for the neon sign, that follows the day: the
-  light behind the shutter is cold at night, nearly white at noon and orange in the evening.
+- **Twelve themes.** Eight are blinds, each of another kind and with something else behind it. In the other four your squats do
+  something else: they take a lift up, make the sun set and rise, pump up a balloon, or get you under low bridges on the roof of a train.
+
+| Lift | Sun |
+|:---:|:---:|
+| <img src="docs/screenshots/scenes/lift.webp" width="370" alt="The doors of a lift close over the desktop. It goes down with the person and stops one floor higher after every squat. Each floor has another colour, and at the top the doors open."> | <img src="docs/screenshots/scenes/sun.webp" width="370" alt="A dark cliff and the sea. The sun, with the number on it, sinks into the water with every squat and rises again. The sky changes from day to night with it."> |
+| **Balloon** | **Bridges** |
+| <img src="docs/screenshots/scenes/balloon.webp" width="370" alt="An air pump and a red balloon with the number on it. Every squat pushes the handle down and makes the balloon bigger. After the last one it bursts."> | <img src="docs/screenshots/scenes/bridges.webp" width="370" alt="On the roof of a train through red rocks. Before every squat it waits at a low bridge that says which one is next, and drives under it when the person is down. It ends in a tunnel."> |
+
+The blinds follow the day, all except the neon sign: the light behind the shutter is cold at night, nearly white at noon and orange in
+the evening.
 
 | Shutter | Lagoon | Riad | Neon |
 |:---:|:---:|:---:|:---:|
@@ -48,7 +57,7 @@ comes down like a blind, you do ten squats, and it goes back up.
 | **Shoji** | **Reed** | **Trellis** | **Blossom** |
 | <img src="docs/screenshots/themes/shoji.webp" width="176" alt="Paper in a dark wooden frame"> | <img src="docs/screenshots/themes/reed.webp" width="176" alt="Pale reeds with a garden behind them"> | <img src="docs/screenshots/themes/trellis.webp" width="176" alt="A white lattice with the blue sky behind it"> | <img src="docs/screenshots/themes/blossom.webp" width="176" alt="Pale pink with holes like cherry blossoms"> |
 
-You choose one in the settings, and everything changes at once: the cover, the card, the windows and the menu.
+You choose one of the twelve in the settings, and everything changes at once: the cover, the card, the windows and the menu.
 
 | The card | Settings |
 |:---:|:---:|
@@ -82,9 +91,12 @@ stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats pe
   gets bigger or smaller, you have moved, and it starts over from there.
 - **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture with holes in it. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
   picture with only a pixel or a few for every hole. From one frame to the next, that is all that changes.
-- **The themes:** each is a few [colours](src/GimmeTen/Core/Themes.cs) and a [shape for the holes](src/GimmeTen/Core/Weave.cs). [Tests](tests/GimmeTen.Tests/ThemeTests.cs)
+- **The themes of the blind:** each is a few [colours](src/GimmeTen/Core/Themes.cs) and a [shape for the holes](src/GimmeTen/Core/Weave.cs). [Tests](tests/GimmeTen.Tests/ThemeTests.cs)
   measure whether the letters have enough contrast at every time of the day, and whether the number still stands out when the holes blur
   into each other, as they do from afar.
+- **The other four themes:** each is a [scene](src/GimmeTen/UI/SceneView.cs) made of flat shapes and drawn anew for every frame. All it is told is how
+  many squats are done and how deep you are in the next one. [Tests](tests/GimmeTen.Tests/SceneTests.cs) look at every point behind the words, to be sure
+  that nothing in the picture makes them hard to read.
 - **The schedule:** [`BreakScheduler`](src/GimmeTen/Core/BreakScheduler.cs) knows nothing about Windows. Once a second it is told what is going on and
   answers what to do, so hours of work are tested in milliseconds.
 - **Calls:** it asks Windows which programs are using the microphone ([audio sessions](src/GimmeTen/Services/Microphone.cs)) or the camera
@@ -126,8 +138,8 @@ set `GIMMETEN_PICTURES` to a folder first.
 
 - **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
   three out of three by day.
-- **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other seven were measured, and tried
-  with recorded squats.
+- **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other eleven were measured, and
+  tried with recorded squats.
 - **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
 - **Programs that never let go of the microphone,** such as OBS or some headset software. That looks like a call that doesn't end, so
   the break waits. The menu says which program it is, and the waiting can be turned off in the settings.
