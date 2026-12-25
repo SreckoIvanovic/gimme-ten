@@ -59,7 +59,7 @@ Show-Log
 
 '--- removing it, with nobody there'
 $removing = Start-Process cmd.exe -ArgumentList "/c $(Get-Value 'Uninstall\GimmeTen' 'QuietUninstallString')" -PassThru
-Assert $removing.WaitForExit(60000) 'It waits for somebody.'
+Assert ($removing.WaitForExit(60000)) 'It waits for somebody.'
 Wait-Until { -not (Test-Path $dest) } 30 'The app is still there.'
 Assert $app.HasExited 'The app still runs.'
 foreach ($what in $data, $shortcut, "$windows\Uninstall\GimmeTen") { Assert (-not (Test-Path $what)) "$what is still there." }

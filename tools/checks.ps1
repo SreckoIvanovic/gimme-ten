@@ -21,7 +21,7 @@ if ($Pictures) {
     $Pictures = Resolve-Path $Pictures
 }
 
-function Assert([bool]$Fine, [string]$Problem) { if (-not $Fine) { throw $Problem } }
+function Assert($Fine, [string]$Problem) { if (-not $Fine) { throw $Problem } } # anything will do that is not nothing
 
 $Meanwhile = { } # what to do again and again while waiting
 function Wait-Until([scriptblock]$Fine, [double]$Limit, [string]$Problem) {
