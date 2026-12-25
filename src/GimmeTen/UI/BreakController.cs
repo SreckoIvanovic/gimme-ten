@@ -16,6 +16,8 @@ internal sealed record BreakPlan(int Squats, int? DoneToday, bool ShowCamera, Fu
     public bool Hang { get; init; }
     /// <summary>For trying out what happens when something goes wrong: after a few seconds, every frame does.</summary>
     public bool Fail { get; init; }
+    /// <summary>Gets what the camera saw, as numbers. Null: nobody wants to know.</summary>
+    public Action<HeadRecording>? Record { get; init; }
 }
 
 /// <param name="Camera">Id of the camera that saw it, empty without one.</param>
@@ -41,6 +43,8 @@ internal sealed class BreakController
     private readonly Sounds _sounds;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly BreakSession _session;
+    private readonly SquatNotes _notes;
+    private readonly List<HeadSample> _seen = [];
     private readonly IHeadSource _camera;
     private readonly HoldToSkip _skip = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -54,17 +58,21 @@ internal sealed class BreakController
     private double _last, _nextFocus;
     private bool _focused, _cameraReleased, _uncovered, _ended;
     private BreakHint _hint;
+    private int _counted; // by the camera
 
     public BreakController(BreakPlan plan, Sounds sounds)
     {
         (_plan, _sounds) = (plan, sounds);
-        _session = new BreakSession(plan.Squats, plan.MaxSeconds);
+        var counter = new SquatCounter();
+        _session = new BreakSession(plan.Squats, plan.MaxSeconds, counter);
+        _notes = new SquatNotes(counter);
         _camera = plan.Camera();
         _before = NativeMethods.GetForegroundWindow();
         _session.BecameReady += sounds.Ready;
         _session.Counted += n =>
         {
-            Log.Write($"{_last:0.0} s: squat {n}");
+            _counted = n;
+            Note($"squat {n}, {_notes.Counted()}");
             if (n < _session.Target) sounds.Count(n, _session.Target);
         };
         _session.Finished += OnFinished;
@@ -112,7 +120,7 @@ internal sealed class BreakController
 
     private async Task StartCameraAsync()
     {
-        _camera.Sampled += s => _ui.BeginInvoke(() => { _session.See(s); if (_session.NeedsCamera) _view.Show(s); });
+        _camera.Sampled += s => _ui.BeginInvoke(() => See(s));
         _camera.Failed += p => _ui.BeginInvoke(() => _session.CameraFailed(p));
         _camera.PictureReady += p =>
         {
@@ -128,6 +136,17 @@ internal sealed class BreakController
             _session.CameraFailed(CameraProblem.Failed);
         }
     }
+
+    private void See(HeadSample sample)
+    {
+        if (!_session.NeedsCamera) return;
+        if (_plan.Record != null) _seen.Add(sample);
+        _session.See(sample);
+        if (_notes.See(sample) is { } note) Note(note);
+        if (_session.NeedsCamera) _view.Show(sample);
+    }
+
+    private void Note(string what) => Log.Write(FormattableString.Invariant($"{_last:0.0} s: {what}"));
 
     private void ReleaseCamera()
     {
@@ -196,7 +215,7 @@ internal sealed class BreakController
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
         _session.Tick(now);
         if (!_session.NeedsCamera) ReleaseCamera(); // also when the rest of the squats is on their honor
-        if (_session.Hint != _hint) Log.Write($"{now:0.0} s: {_hint = _session.Hint}"); // where people get stuck
+        if (_session.Hint != _hint) Note($"{_hint = _session.Hint}"); // where people get stuck
         _view.Refresh(_skip.Progress, dt);
         foreach (var scene in _others) scene.Refresh(dt);
         _covers[0].TakesKeys = now > StopsTyping;
@@ -228,6 +247,7 @@ internal sealed class BreakController
     {
         Log.Write($"Break ended: {outcome}, {_session.Count} squats");
         ReleaseCamera();
+        if (_notes.Summary is { } seen) Log.Write("Seen: " + seen);
         if (outcome is BreakOutcome.Completed or BreakOutcome.OnHonor) _sounds.Done();
     }
 
@@ -259,6 +279,7 @@ internal sealed class BreakController
         ReleaseCamera();
         NativeMethods.KeepScreenOn(false);
         Dog.Disarm();
+        if (_seen.Count > 0) _plan.Record!(new HeadRecording(_counted, $"a break: {_session.Outcome}", _seen));
         Ended?.Invoke(new BreakResult(_session.Outcome ?? BreakOutcome.Interrupted, _session.Count, _camera.CameraId));
     }
 }

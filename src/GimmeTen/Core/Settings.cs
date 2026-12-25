@@ -26,6 +26,10 @@ public sealed class Settings
     public string Camera { get; set; } = "";
     /// <summary>The camera that saw the last finished break. It is tried first when none is chosen.</summary>
     public string LastGoodCamera { get; set; } = "";
+    /// <summary>
+    /// Keeps where the head was during the last breaks, as numbers. To find out why a squat wasn't counted. Only in this file.
+    /// </summary>
+    public bool RecordBreaks { get; set; }
     public DateTimeOffset? PausedUntil { get; set; }
     /// <summary>The welcome window was shown.</summary>
     public bool Welcomed { get; set; }

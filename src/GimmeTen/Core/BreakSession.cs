@@ -51,7 +51,7 @@ public sealed class BreakSession
     private const double DeeperSeconds = 2.5;
     private const double OutOfSight = 0.3;      // a gap in which the head can have been somewhere else
 
-    private readonly SquatCounter _counter = new();
+    private readonly SquatCounter _counter;
     private readonly Placement _placement = new();
     private double _now, _lastFrame, _lastFace, _progress, _countdownEnds, _doneAt;
     private double _deeperUntil = double.NegativeInfinity, _deepest, _lastDepth;
@@ -63,7 +63,8 @@ public sealed class BreakSession
 
     private readonly double _maxSeconds;
 
-    public BreakSession(int squats, double maxSeconds = MaxSeconds) => (Target, _maxSeconds) = (Math.Max(1, squats), maxSeconds);
+    public BreakSession(int squats, double maxSeconds = MaxSeconds, SquatCounter? counter = null) =>
+        (Target, _maxSeconds, _counter) = (Math.Max(1, squats), maxSeconds, counter ?? new SquatCounter());
 
     public int Target { get; }
     public BreakPhase Phase { get; private set; } = BreakPhase.Starting;

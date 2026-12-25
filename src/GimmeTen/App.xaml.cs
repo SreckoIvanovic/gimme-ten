@@ -15,6 +15,7 @@ public partial class App : Application
     private SettingsStore _settings = null!;
     private StatsStore _stats = null!;
     private Sounds _sounds = null!;
+    private BreakRecordings _recordings = null!;
     private AppController? _controller;
     private SettingsWindow? _settingsWindow;
     private Mutex? _single;
@@ -47,6 +48,8 @@ public partial class App : Application
         _settings = new SettingsStore(Path.Combine(folder, "settings.json"), Log.Write);
         _stats = new StatsStore(Path.Combine(folder, "stats.json"), Log.Write);
         _sounds = new Sounds(() => _settings.Current.Sound && !_options.Mute);
+        string recordings = Path.Combine(folder, "recordings");
+        _recordings = new BreakRecordings(recordings);
         Look.AskScene = () => Scenes.Named(_settings.Current.Scene);
         Look.AskTheme = () => Themes.Named(_settings.Current.Theme);
         var chosen = (_settings.Current.Scene, _settings.Current.Theme);
@@ -57,7 +60,7 @@ public partial class App : Application
             UpdateLook();
         };
 
-        if (_options.CameraCheck) CheckCamera(folder);
+        if (_options.CameraCheck) CheckCamera(recordings);
         else if (_options.Demo) RunDemo();
         else RunAllDay();
     }
@@ -70,7 +73,7 @@ public partial class App : Application
 
     private void RunAllDay()
     {
-        _controller = new AppController(_options, _settings, _stats, _sounds);
+        _controller = new AppController(_options, _settings, _stats, _sounds, _recordings);
         _controller.Tray.SettingsWanted += ShowSettings;
         ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
         _controller.Start();
@@ -127,6 +130,7 @@ public partial class App : Application
             MaxSeconds = DemoSeconds,
             Hang = _options.Hang,
             Fail = _options.Fail,
+            Record = settings.RecordBreaks ? _recordings.Save : null,
         };
         var delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         delay.Tick += (_, _) =>
@@ -141,9 +145,9 @@ public partial class App : Application
         delay.Start();
     }
 
-    private void CheckCamera(string folder)
+    private void CheckCamera(string recordings)
     {
-        var window = new CameraCheckWindow(() => HeadSources.Create(_options.NoCamera, _settings.Current.Camera), Path.Combine(folder, "recordings"), _sounds);
+        var window = new CameraCheckWindow(() => HeadSources.Create(_options.NoCamera, _settings.Current.Camera), recordings, _sounds);
         window.Closed += async (_, _) => { await window.CameraOff; Shutdown(); };
         window.Show();
     }

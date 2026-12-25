@@ -7,6 +7,7 @@ public class WholeBreakTests : TempFolder
     [Fact]
     public async Task Three_squats_and_the_screen_is_free_again()
     {
+        Write("settings.json", "{ \"RecordBreaks\": true }");
         using var app = new HiddenApp(Folder, "--demo", "--no-camera");
 
         Assert.Equal(0, await app.Ended());
@@ -14,6 +15,13 @@ public class WholeBreakTests : TempFolder
         var end = await app.Wrote("Break ended: Completed, 3 squats");
         Assert.InRange(await app.Wrote("Camera off"), end, end.AddSeconds(1));
         Assert.DoesNotContain(app.Log, l => l.Text.Contains("error"));
+
+        // Played back, what was kept of it gives the same squats.
+        using var reader = File.OpenText(Assert.Single(Directory.GetFiles(Path.Combine(Folder, "recordings"))));
+        var recording = HeadRecording.Load(reader);
+        var counter = new SquatCounter();
+        foreach (var s in recording.Samples) counter.Add(s.ToFrame());
+        Assert.Equal((3, 3), (recording.Squats, counter.Count));
     }
 }
 

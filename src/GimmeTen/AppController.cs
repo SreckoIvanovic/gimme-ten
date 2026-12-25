@@ -16,6 +16,7 @@ internal sealed class AppController : IDisposable
     private readonly SettingsStore _settings;
     private readonly StatsStore _stats;
     private readonly Sounds _sounds;
+    private readonly BreakRecordings _recordings;
     private readonly BreakScheduler _scheduler;
     private readonly ActivityMonitor _activity = new();
     private readonly BusyDetector _busy;
@@ -28,9 +29,9 @@ internal sealed class AppController : IDisposable
     private SchedulerState _logged;
     private int _looks;
 
-    public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds)
+    public AppController(AppOptions options, SettingsStore settings, StatsStore stats, Sounds sounds, BreakRecordings recordings)
     {
-        (_options, _settings, _stats, _sounds) = (options, settings, stats, sounds);
+        (_options, _settings, _stats, _sounds, _recordings) = (options, settings, stats, sounds, recordings);
         _busy = new BusyDetector(what => _settings.Current.NeverWaitWhen.Contains(what));
         _scheduler = new BreakScheduler(TimeSpan.FromMinutes(settings.Current.IntervalMinutes), settings.Current.AllowPostpone);
         settings.Changed += s =>
@@ -152,7 +153,10 @@ internal sealed class AppController : IDisposable
         int today = _stats.Sum(DateOnly.FromDateTime(DateTime.Now), 1).Breaks;
         bool real = _options.NoCamera == null;
         var plan = new BreakPlan(squats, count ? today : null, settings.ShowCamera && real,
-            () => HeadSources.Create(_options.NoCamera, settings.Camera, settings.LastGoodCamera));
+            () => HeadSources.Create(_options.NoCamera, settings.Camera, settings.LastGoodCamera))
+        {
+            Record = settings.RecordBreaks ? _recordings.Save : null,
+        };
         var run = _break = new BreakController(plan, _sounds);
         run.Ended += async result =>
         {

@@ -84,6 +84,10 @@ when your squat fits the picture.
 You can set the time between breaks (25, 45, 60 or 90 minutes), the number of squats (5, 10, 15 or 20) and the theme. The settings are
 stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per day in `stats.json` next to it.
 
+A squat wasn't counted? `log.txt` in the same folder says how deep each one was and how much room the picture had for it. With
+`"RecordBreaks": true` in `settings.json` the app also keeps where your head was during the last 20 breaks, as numbers. Such a file shows
+exactly what the counter saw, so it helps a lot in an [issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
+
 ## How it works
 
 - **WPF on .NET 10**, without any NuGet packages in the app.
