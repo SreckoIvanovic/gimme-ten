@@ -11,12 +11,14 @@ internal partial class BreakView : UserControl
     private readonly BreakSession _session;
     private readonly int? _doneToday;
     private readonly bool _showCamera;
+    private string _said = "";
 
     /// <param name="doneToday">Breaks done today, without this one. Null: this one doesn't count.</param>
     /// <param name="showCamera">False: only the number, which squats along with the person.</param>
     public BreakView(BreakSession session, int? doneToday, bool showCamera)
     {
         (_session, _doneToday, _showCamera) = (session, doneToday, showCamera);
+        Look.Update();
         InitializeComponent();
         Blind = new CountBlind(session, alone: false);
         Blind.Fitted += Arrange;
@@ -79,6 +81,11 @@ internal partial class BreakView : UserControl
         // The whole blind is full of light now, so the last words are on the rail.
         LastWords.Text = _doneToday is { } today ? Texts.Done(today + 1) : Texts.TryDone;
         Set(LastWords, _session.IsFinished);
+
+        string say = _session.IsFinished ? LastWords.Text : over ? "" : Texts.Aloud(hint, reason);
+        if (!IsLoaded || say == _said) return;
+        _said = say;
+        Narration.Say(this, say);
     }
 
     /// <summary>Puts everything in its place, after the size or what there is to see has changed.</summary>
@@ -97,7 +104,7 @@ internal partial class BreakView : UserControl
         Put(Words, words.X, shows ? words.Y : top, scale);
         Words.Width = words.Width / layout.Scale;
         (Hint.FontSize, Hint.LineHeight) = shows ? (60, 66) : (100, 108);
-        (Reason.FontSize, Reason.LineHeight) = shows ? (34, 42) : (42, 52);
+        (Reason.FontSize, Reason.LineHeight) = shows ? (38, 44) : (42, 52);
 
         double rail = (grid.Height - grid.Floor) / layout.Scale;
         Put(Skip, words.X, grid.Floor, scale);

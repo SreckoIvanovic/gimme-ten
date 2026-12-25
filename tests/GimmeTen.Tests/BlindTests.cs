@@ -4,13 +4,13 @@ public class DaylightTests
 {
     private static IEnumerable<Daylight> AllDay => Enumerable.Range(0, 24 * 60).Select(m => Daylight.At(TimeOnly.MinValue.AddMinutes(m)));
 
-    private static double Luminance(Rgb c)
+    internal static double Luminance(Rgb c)
     {
         double Linear(byte v) => v / 255.0 is var x && x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
         return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
     }
 
-    private static double Contrast(Rgb a, Rgb b)
+    internal static double Contrast(Rgb a, Rgb b)
     {
         double x = Luminance(a), y = Luminance(b);
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);

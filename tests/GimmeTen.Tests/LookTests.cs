@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using GimmeTen.Camera;
 using GimmeTen.UI;
 using static GimmeTen.Tests.Person;
@@ -173,6 +174,7 @@ public class LookTests : TempFolder
             {
                 if (window is WarningCard card) { card.Slide.Y = 0; card.Update(TimeSpan.FromSeconds(21)); }
                 var inside = Ui.Inside(window);
+                System.Windows.Media.VisualTreeHelper.SetRootDpi(inside, new System.Windows.DpiScale(scale, scale));
                 inside.Measure(new System.Windows.Size(window.Width, double.PositiveInfinity));
                 double high = window is WarningCard ? window.Height : inside.DesiredSize.Height;
                 Ui.Fit(inside, (int)(window.Width * scale), (int)Math.Round(high * scale), scale);
@@ -181,6 +183,38 @@ public class LookTests : TempFolder
                 Assert.InRange(high, 100, 640);
             }
         }
+    });
+
+    /// <summary>4.5 to 1 is what the web guidelines ask for letters, 3 to 1 for everything else that has to be seen.</summary>
+    [Theory]
+    [InlineData("Chalk", 7)]
+    [InlineData("Haze", 4.5)]
+    [InlineData("Outline", 3)]
+    public Task Colours_can_be_told_from_what_is_behind_them(string key, double atLeast) => Ui.Run(() =>
+    {
+        static Rgb Of(System.Windows.Media.Color c) => new(c.R, c.G, c.B);
+        var behind = new[] { "SlatShade", "RailShade" }.SelectMany(k => ((System.Windows.Media.LinearGradientBrush)Look.Named(k)).GradientStops.Select(s => Of(s.Color)))
+            .Concat(new[] { "Room", "Slat", "Rail" }.Select(k => Of(Look.Colour(k))));
+
+        Assert.All(behind, b => Assert.True(DaylightTests.Contrast(Of(Look.Colour(key)), b) >= atLeast, $"{key} on {b}: {DaylightTests.Contrast(Of(Look.Colour(key)), b):0.0}"));
+    });
+
+    /// <summary>What somebody is typing when the cover comes down must not press a button. Later the keyboard may, for those who have no mouse.</summary>
+    [Fact]
+    public Task Keys_press_no_button_at_first() => Ui.Run(() =>
+    {
+        var cover = new CoverWindow(new System.Windows.Int32Rect(0, 0, 100, 100), new System.Windows.Controls.Border(), slides: false);
+        using var source = new System.Windows.Interop.HwndSource(0, 0, 0, 0, 0, "", IntPtr.Zero);
+        bool Swallows(Key key)
+        {
+            var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            cover.RaiseEvent(e);
+            return e.Handled;
+        }
+
+        Assert.All(new[] { Key.Tab, Key.Space, Key.Enter }, key => Assert.True(Swallows(key)));
+        cover.TakesKeys = true;
+        Assert.All(new[] { Key.Tab, Key.Space, Key.Enter }, key => Assert.False(Swallows(key)));
     });
 
     /// <summary>The blind in the icon next to the clock is as far down as the break is near.</summary>

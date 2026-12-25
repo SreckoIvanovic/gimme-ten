@@ -1,7 +1,7 @@
 <Window x:Class="GimmeTen.UI.SettingsWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Gimme Ten" Width="560" SizeToContent="Height" Icon="/GimmeTen;component/Assets/GimmeTen.ico" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Title="Gimme Ten settings" Width="560" SizeToContent="Height" Icon="/GimmeTen;component/Assets/GimmeTen.ico" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Room}" Foreground="{StaticResource Chalk}" UseLayoutRounding="True"
         FontFamily="{StaticResource Display}" FontStretch="SemiCondensed" FontSize="16">
     <StackPanel>
@@ -27,13 +27,13 @@
             </DockPanel>
         </Border>
 
-        <CheckBox x:Name="PostponeSwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Allow In 5 minutes once per break">
+        <CheckBox x:Name="PostponeSwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Allow In 5 minutes, once per break">
             <StackPanel>
                 <TextBlock Text="Allow &quot;In 5 minutes&quot;"/>
                 <TextBlock Style="{StaticResource Small}" Text="Once per break"/>
             </StackPanel>
         </CheckBox>
-        <CheckBox x:Name="BusySwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Wait during calls and full screen">
+        <CheckBox x:Name="BusySwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Wait while I'm busy: calls, films, games, presentations">
             <StackPanel>
                 <TextBlock Text="Wait while I'm busy"/>
                 <TextBlock Style="{StaticResource Small}" Text="Calls, films, games, presentations"/>
@@ -54,7 +54,7 @@
                           VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=CameraLabel}"/>
             </Grid>
         </Border>
-        <CheckBox x:Name="ShowCameraSwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Show me on the screen during a break">
+        <CheckBox x:Name="ShowCameraSwitch" Style="{StaticResource Switch}" Click="Switch_Click" AutomationProperties.Name="Show me during a break">
             <StackPanel>
                 <TextBlock Text="Show me during a break"/>
                 <TextBlock Style="{StaticResource Small}" Text="Off: only the number, which squats along with you"/>

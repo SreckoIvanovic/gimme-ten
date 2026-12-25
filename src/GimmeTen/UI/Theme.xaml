@@ -11,7 +11,7 @@
     <SolidColorBrush x:Key="Rail" Color="#2A3B41"/>
     <SolidColorBrush x:Key="Chalk" Color="#EEF3F1"/>
     <SolidColorBrush x:Key="Haze" Color="#A5B7BB"/>
-    <SolidColorBrush x:Key="Outline" Color="#7C9197"/>
+    <SolidColorBrush x:Key="Outline" Color="#8CA1A7"/>
     <!-- Daylight. Look.cs replaces it with the light of this hour. -->
     <SolidColorBrush x:Key="Light" Color="#FFE3AE"/>
     <SolidColorBrush x:Key="OnLight" Color="#14191B"/>
@@ -34,7 +34,7 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border BorderBrush="{StaticResource Chalk}" BorderThickness="2" CornerRadius="24" Margin="-4"/>
+                    <ui:Slot Stroke="{StaticResource Chalk}" Thick="2" Margin="-4"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

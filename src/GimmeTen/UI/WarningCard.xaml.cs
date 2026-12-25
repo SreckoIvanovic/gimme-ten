@@ -35,6 +35,7 @@ internal partial class WarningCard : Window
         if (!Motion.On) _y.Snap();
         Slide.Y = _y.Value;
         Update(BreakScheduler.CardTime);
+        ContentRendered += (_, _) => Narration.Say(this, Texts.Aloud(Message.Text, When.Text));
     }
 
     public event Action? StartWanted;

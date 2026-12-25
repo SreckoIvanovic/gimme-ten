@@ -40,6 +40,10 @@ internal static class Texts
         _ => "",
     };
 
+    /// <summary>Both of them for those who listen, with a pause in between.</summary>
+    public static string Aloud(string hint, string reason) =>
+        reason.Length == 0 ? hint : hint + (char.IsPunctuation(hint[^1]) ? " " : ". ") + reason;
+
     public static string ToGo(int squats) => $"{squats} to go";
 
     public static string OnYourHonor(int squats) => $"Do {Squats(squats).ToLowerInvariant()} on your honor";

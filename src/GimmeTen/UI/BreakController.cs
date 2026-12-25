@@ -26,6 +26,7 @@ internal sealed record BreakResult(BreakOutcome Outcome, int Squats, string Came
 internal sealed class BreakController
 {
     private const double HangSeconds = 10;
+    private const double StopsTyping = 3; // seconds, plenty for anyone to notice the cover
 
     private static readonly Watchdog Dog = new(HangSeconds, BreakSession.MaxSeconds + 30, reason =>
     {
@@ -191,6 +192,7 @@ internal sealed class BreakController
             _blinds[i].IsDown = _covers[i].IsDown;
             _blinds[i].Refresh(dt);
         }
+        _covers[0].TakesKeys = now > StopsTyping;
 
         if (_session.Phase == BreakPhase.Over) Uncover();
         else if (!_focused && now >= _nextFocus) TakeKeyboard(now);

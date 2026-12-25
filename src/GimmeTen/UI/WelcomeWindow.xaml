@@ -13,7 +13,7 @@
         </Style>
     </Window.Resources>
     <StackPanel>
-        <ui:Blind x:Name="Blind" Height="220"/>
+        <ui:Blind x:Name="Blind" Height="220" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
         <Border Style="{StaticResource Row}" Padding="24,20">
             <StackPanel>
                 <TextBlock x:Name="Heading" FontSize="32" FontWeight="SemiBold"/>

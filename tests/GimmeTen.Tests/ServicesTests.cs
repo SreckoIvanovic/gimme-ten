@@ -100,6 +100,12 @@ public class TextsTests
     [InlineData(33, 2, "Time for 33 squats", "The blind comes down in 2 seconds")]
     public void The_card(int squats, int seconds, string what, string when) => Assert.Equal((what, when), (Texts.Card(squats), Texts.CardTime(seconds)));
 
+    [Theory]
+    [InlineData("Last one", "", "Last one")]
+    [InlineData("Ready. Squat!", "10 to go", "Ready. Squat! 10 to go")]
+    [InlineData("Stand up and step back", "The camera has to see your head.", "Stand up and step back. The camera has to see your head.")]
+    public void What_a_screen_reader_says(string hint, string reason, string aloud) => Assert.Equal(aloud, Texts.Aloud(hint, reason));
+
     [Fact]
     public void The_menu()
     {

@@ -28,8 +28,7 @@
                 <Border Grid.Row="1" Style="{StaticResource Row}" MinHeight="0"/>
                 <Border Grid.Row="2" Style="{StaticResource Row}" MinHeight="0"/>
                 <TextBlock x:Name="Message" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="20,8,20,0"/>
-                <TextBlock x:Name="When" Grid.Row="1" FontSize="16" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="20,0"
-                           AutomationProperties.LiveSetting="Assertive"/>
+                <TextBlock x:Name="When" Grid.Row="1" FontSize="16" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="20,0"/>
                 <!-- One slot for every second that is left. -->
                 <ui:SlotRow x:Name="Time" Grid.Row="2" Height="4" Margin="20,0,17,0"/>
                 <Border Grid.Row="3" Style="{StaticResource RailBar}" Padding="16,0">

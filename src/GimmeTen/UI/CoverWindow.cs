@@ -35,12 +35,17 @@ internal sealed class CoverWindow : Window
         IsDown = !slides;
         if (!slides) view.Opacity = 0;
         Content = view;
-        // Keys that get here are meant for the app underneath. None of them may press a button.
-        PreviewKeyDown += (_, e) => e.Handled = true;
+        PreviewKeyDown += (_, e) => e.Handled = !TakesKeys;
         Closing += (_, e) => e.Cancel = !_mayClose;
     }
 
     public IntPtr Handle => _hwnd;
+
+    /// <summary>
+    /// At first, keys that get here are still meant for the app underneath, and none of them may press a button. Later ones
+    /// may, for those who don't use a mouse.
+    /// </summary>
+    public bool TakesKeys { get; set; }
 
     /// <summary>It has reached the bottom of the screen.</summary>
     public bool IsDown { get; private set; }
