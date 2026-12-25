@@ -9,13 +9,22 @@ if (-not $env:CI) { throw 'This would type and click on whatever is open.' }
 . "$PSScriptRoot/checks.ps1"
 $Exe = Resolve-Path $Exe
 Add-Type @'
-using System; using System.Runtime.InteropServices;
+using System; using System.Runtime.InteropServices; using System.Text;
 public static class Hands
 {
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, int flags, IntPtr extra);
     [DllImport("user32.dll")] private static extern void mouse_event(int what, int x, int y, int data, IntPtr extra);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr length, StringBuilder text);
+    /// <summary>What is written in the only text box of a window.</summary>
+    public static string Read(IntPtr window)
+    {
+        var text = new StringBuilder(5000);
+        SendMessage(FindWindowEx(window, IntPtr.Zero, null, null), 0x0D, (IntPtr)text.Capacity, text);
+        return text.ToString();
+    }
     public static void Key(byte key, bool down) { keybd_event(key, 0, down ? 0 : 2, IntPtr.Zero); }
     public static void Mouse(int x, int y, bool down) { SetCursorPos(x, y); mouse_event(down ? 2 : 4, 0, 0, 0, IntPtr.Zero); }
 
@@ -45,13 +54,13 @@ public static class Hands
 $other = Start-Process powershell.exe -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(@'
 Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object Windows.Forms.Form -Property @{ Text = 'A letter'; Width = 700; Height = 400; StartPosition = 'CenterScreen'; KeyPreview = $true }
-$text = New-Object Windows.Forms.TextBox -Property @{ Multiline = $true; Dock = 'Fill'; AccessibleName = 'Text' }
+$text = New-Object Windows.Forms.TextBox -Property @{ Multiline = $true; Dock = 'Fill'; Text = 'Hello' }
 $form.Controls.Add($text)
 $form.add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $text.AppendText('!') } })
 [Windows.Forms.Application]::Run($form)
 '@)))
 $letter = Wait-Window $other 'A letter'
-function Get-Letter { (Find-Part $letter 'Text')[0].GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value }
+Assert ([Hands]::Read($letter) -eq 'Hello') 'The letter can not be read.'
 
 # Where the middle of something is on the cover.
 function Get-Place([string]$Name) {
@@ -70,7 +79,7 @@ function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Act, [string]$C
     $null = [Native.Windows]::GetWindowRect($letter, [ref]$area)
     foreach ($down in $true, $false) { [Hands]::Mouse(($area.Left + $area.Right) / 2, ($area.Top + $area.Bottom) / 2, $down) }
     Wait-Until { [Hands]::GetForegroundWindow() -eq $letter } 10 'The other program is not in front.'
-    $before = Get-Letter
+    $before = [Hands]::Read($letter)
     $app = Start-App '--demo', '--mute', $Camera
     try {
         . $Act
@@ -78,7 +87,7 @@ function Invoke-Break([string]$Name, [string]$End, [scriptblock]$Act, [string]$C
         Assert ((Measure-Log "Break ended: $End") -eq 1) "The break did not end as '$End'."
         Assert ($app.ExitCode -eq 0) "The app ended with code $($app.ExitCode)."
         Assert ([Hands]::GetForegroundWindow() -eq $letter) 'The other program did not get the keyboard back.'
-        Assert (-not (Get-Letter).Contains('!')) 'It got an Esc that was meant for the break.'
+        Assert (-not [Hands]::Read($letter).Contains('!')) 'It got an Esc that was meant for the break.'
         'The other program has the keyboard again.'
     }
     finally {
@@ -110,7 +119,7 @@ try {
             Start-Sleep -Milliseconds 30
         }
         $begin, $taken = foreach ($line in 'Break: 3 squats', 'Keyboard taken') { [DateTime]::Parse((@(Get-Log $line)[0]).Substring(0, 23), [Globalization.CultureInfo]::InvariantCulture) }
-        $arrived = (Get-Letter).Length - $before.Length
+        $arrived = [Hands]::Read($letter).Length - $before.Length
         $sooner, $until = foreach ($time in $begin, $taken) { @($typed | Where-Object { $_ -lt $time }).Count }
         "$($typed.Count) letters: $sooner before the break and $($until - $sooner) until it had the keyboard. $arrived arrived."
         Assert ($arrived -ge $sooner - 1) 'Even before the break not all of them arrived.'
