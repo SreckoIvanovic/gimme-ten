@@ -148,17 +148,20 @@ They also draw every state of a break on screens from 800x600 to 4K, all themes,
 set `GIMMETEN_PICTURES` to a folder first. A few of them run whole breaks in the app itself, on a desktop that Windows doesn't show, so
 your screen stays free.
 
+After every push GitHub also tries the finished app on two versions of Windows: a day with its breaks, the ways out of one with real keys and
+clicks, installing, updating and removing it, the package for the Microsoft Store, and a screen that gets another size, scaling or other
+colours in the middle of a break. Most of the [scripts](tools) for that take over the whole computer, so they refuse to run anywhere else.
+
 ## Still missing
 
 - **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
   three out of three by day.
 - **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other eleven were measured, and
   tried with recorded squats.
-- **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
+- **Several screens.** The cover is made for them, also with different scaling. So far it was only tried on one that was cut in two.
 - **Very small rooms.** At one metre the screen has to be tilted just right, and a deep squat can still leave the picture.
 
-Planned before 1.0: all of the above, an overview by week, more exercises, more languages, ready-made downloads and the
-Microsoft Store.
+Planned before 1.0: all of the above, more exercises, more languages, ready-made downloads and the Microsoft Store.
 
 ## Similar apps
 
