@@ -3,6 +3,7 @@
 param([string]$Pictures) # a folder for pictures of the screen
 if (-not $env:CI) { throw 'This would trust a certificate and install the package.' }
 . "$PSScriptRoot/checks.ps1"
+Add-Type -AssemblyName WindowsBase
 $root = Split-Path $PSScriptRoot
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -44,8 +45,20 @@ function Start-Packaged([string]$Switches) {
     $app
 }
 function Invoke-Button($Window, [string]$Name) { (Find-Part $Window $Name)[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+# A question that Windows asks is in no list of windows, but always in the middle of the screen.
+function Invoke-Answer([string]$Name) {
+    $part = [Windows.Automation.AutomationElement]::FromPoint((New-Object Windows.Point ([Native.Windows]::GetSystemMetrics(0) / 2), ([Native.Windows]::GetSystemMetrics(1) / 2)))
+    $wanted = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $Name
+    while ($part) {
+        "  in $($part.Current.ClassName) '$($part.Current.Name)'"
+        if ($answer = $part.FindFirst('Descendants', $wanted)) { $answer.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+        $part = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($part)
+    }
+    throw "There is no '$Name' in the middle of the screen."
+}
 
-# A server keeps the camera from all apps. This one has none, but Windows shall ask about it like it does at home.
+# On a server nobody has said yet whether apps may use a camera at all, and that counts as a no. This one has no camera, but Windows
+# shall ask about it like it does at home.
 foreach ($hive in 'HKLM:', 'HKCU:') {
     $key = "$hive\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
     "$hive had $((Get-ItemProperty $key -ErrorAction SilentlyContinue).Value)"
@@ -59,14 +72,17 @@ try {
     $window = Wait-Window $app 'Gimme Ten'
     Save-Screen 'package-welcome'
     Wait-Log 'The camera is ' 10
-    Invoke-Button $window 'No, see you in 45 minutes'
+    Invoke-Button $window 'Try it with 3 squats'
     Wait-Log 'Start with Windows: on' 10
-    Wait-Seconds 4
-    Save-Screen 'package-camera'
-    foreach ($top in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
-        $buttons = $top.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Button)))
-        "$($top.Current.ClassName) '$($top.Current.Name)' of $((Get-Process -Id $top.Current.ProcessId).Name): $(($buttons | ForEach-Object { $_.Current.Name }) -join ' | ')"
+    if (Measure-Log 'The camera is UserPromptRequired') { # not on older versions of Windows
+        Wait-Seconds 3
+        Save-Screen 'package-camera'
+        Assert (-not (Measure-Log 'Break: ')) 'The break has begun before the question was answered.'
+        Invoke-Answer 'Yes'
+        Wait-Log 'Asked for the camera, now it is Allowed' 10
     }
+    Wait-Log 'Break ended: Completed, 3 squats' 40
+    Wait-Seconds 3
     Assert (Test-Path (Join-Path $data 'settings.json')) 'The settings are somewhere else.'
     Assert (-not (Test-Path (Join-Path $env:APPDATA 'GimmeTen'))) 'It wrote something outside of its package.'
 
@@ -80,7 +96,7 @@ try {
     $switch.Toggle()
     Wait-Log 'Start with Windows: off' 10
     Invoke-Button $window 'Try 3 squats'
-    Wait-Log 'Break ended: Completed, 3 squats' 40
+    Wait-Log 'Break ended: Completed, 3 squats' 40 -Times 2
     Wait-Seconds 3
     Stop-Process -Id $app.Id -Force; $app.WaitForExit()
 
@@ -93,7 +109,7 @@ try {
     Wait-Log 'Started \(pid \d+\).*--after=' 20
     $again = Get-Process GimmeTen
     Assert (@($again).Count -eq 1) 'It does not run again.'
-    Wait-Log 'The camera is ' 10 -Times 3 # only a package has that line, so the new one is in it as well
+    Wait-Until { (Get-Log)[-1] -match 'The camera is ' } 10 'It started outside of its package.' # only a package has that line
 }
 finally {
     '--- the log'

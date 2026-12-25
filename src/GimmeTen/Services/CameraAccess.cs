@@ -3,9 +3,9 @@ using Windows.Security.Authorization.AppCapabilityAccess;
 namespace GimmeTen.Services;
 
 /// <summary>
-/// Whether Windows lets the app use the camera. For an app from the Store, Windows may ask the person, and it does so when the camera
-/// is opened for the first time. That would be in the middle of a break, so the app asks for the question before that. None of this
-/// turns the camera on.
+/// Whether Windows lets the app use the camera. Windows 11 asks the person about every app from the Store, in the middle of the screen
+/// and as soon as the app opens the camera. That would be in the middle of a break, so the app has it asked before the first one. None
+/// of this turns the camera on.
 /// </summary>
 internal static class CameraAccess
 {

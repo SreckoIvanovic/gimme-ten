@@ -114,14 +114,19 @@ public partial class App : Application
     private void Welcome()
     {
         var window = new WelcomeWindow(_settings.Current);
-        window.Chosen += async (autoStart, tryNow) =>
+        bool tryNow = false;
+        window.Chosen += async (autoStart, now) =>
         {
+            tryNow = now;
             _settings.Change(s => s.Welcomed = true);
             await AutoStart.SetAsync(autoStart);
-            await CameraAccess.CheckAsync(ask: true); // now, and not on top of the first break
+        };
+        window.Closed += async (_, _) =>
+        {
+            GiveMemoryBack();
+            await CameraAccess.CheckAsync(ask: true); // now, and not in the middle of the first break
             if (tryNow) _controller!.TryOut();
         };
-        window.Closed += (_, _) => GiveMemoryBack();
         window.Show();
         window.Activate();
     }
