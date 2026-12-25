@@ -19,8 +19,9 @@
 
 ---
 
-> **Work in progress.** Everything below is built, and the first tries in front of a real camera went well. So far that was one
-> person and one laptop. A few days of everyday use come next, so there is nothing to download yet.
+> **Early version (0.1).** Everything below is built, and it went into daily use on December 25, 2026, so far by one person on one
+> laptop. See [what is still missing](#still-missing) before you count on it. There is nothing to download yet, but one command
+> [builds and installs it](#build-from-source).
 
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
 comes down like a blind, you do ten squats, and it goes back up.
@@ -31,14 +32,14 @@ comes down like a blind, you do ten squats, and it goes back up.
 - **Never out of the blue.** A small card announces every break 30 seconds ahead, with "Start now" and "In 5 minutes" (once per break).
 - **Waits while you're busy.** During calls, films, games and presentations it holds the break back until a minute after you're done.
 - **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already.
-- **Always a way out.** Hold `Esc` for three seconds, in any situation. It's a deal with yourself, not a lock.
+- **Always a way out.** Hold `Esc` for three seconds, in any situation. Nothing is locked: Alt+Tab and the Task Manager keep working.
 - **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor. The
   number squats ahead of you at an easy pace.
 - **Private.** The camera is on only during a break. Pictures are looked at on your computer, never saved, never sent: the app has
   no network code at all. If you don't want to see yourself, turn the picture off. The number squats along with you either way.
 - **Made to be read from two metres.** One big number, a few words, nothing else. It can also be used without a mouse and with a
   screen reader.
-- **Real daylight, almost.** The light behind the blind has the colour of the hour: cold at night, white at noon, orange in the evening.
+- **Follows the day.** The light behind the blind is cold at night, nearly white at noon and orange in the evening.
 
 | The card | Settings |
 |:---:|:---:|
@@ -106,6 +107,19 @@ dotnet test
 ```
 
 They also draw every state of a break on screens from 800x600 to 4K. To look at the pictures, set `GIMMETEN_PICTURES` to a folder first.
+
+## Still missing
+
+- **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
+  three out of three by day.
+- **Several screens.** The cover is made for them, also with different scaling, but it was only tried on one.
+- **High contrast and larger text.** The app doesn't follow these Windows settings yet.
+- **Programs that never let go of the microphone,** such as OBS or some headset software. That looks like a call that doesn't end, so
+  the break waits. The menu says which program it is, and the waiting can be turned off in the settings.
+- **Very small rooms.** At one metre the screen has to be tilted just right, and a deep squat can still leave the picture.
+
+Planned before 1.0: all of the above, an overview by week, more exercises, more languages, ready-made downloads and the
+Microsoft Store.
 
 ## Similar apps
 
