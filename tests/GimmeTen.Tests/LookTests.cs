@@ -193,6 +193,7 @@ public class LookTests : TempFolder
             {
                 ("card", new WarningCard(10, canPostpone: true)), ("card-last", new WarningCard(10, canPostpone: false)),
                 ("settings", new SettingsWindow(settings, stats)), ("welcome", new WelcomeWindow(settings.Current)),
+                ("camera-check", new CameraCheckWindow(() => throw new InvalidOperationException("Tests never open a camera"), Folder, new Services.Sounds(() => false))),
             })
             {
                 if (window is WarningCard card) { card.Slide.Y = 0; card.Update(TimeSpan.FromSeconds(21)); }
