@@ -13,6 +13,14 @@ Add-Type -Namespace Native -Name Windows -MemberDefinition @'
 [DllImport("user32.dll")] public static extern int GetWindowRect(IntPtr window, out Area area);
 [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr window);
 public struct Area { public int Left, Top, Right, Bottom; }
+[StructLayout(LayoutKind.Sequential)] private struct Contrast { public int Size, Flags; public IntPtr Scheme; }
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool GetContrast(int action, int size, ref Contrast contrast, int flags);
+/// <summary>Whether a contrast theme is on. SystemInformation remembers its last answer.</summary>
+public static bool HasContrast()
+{
+    var contrast = new Contrast { Size = Marshal.SizeOf(typeof(Contrast)) };
+    return GetContrast(0x42, contrast.Size, ref contrast, 0) && (contrast.Flags & 1) == 1;
+}
 '@
 $null = [Native.Windows]::SetProcessDpiAwarenessContext([IntPtr](-4)) # real pixels, whatever the scale of the screen is
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
@@ -99,6 +107,17 @@ function Wait-Window($App, [string]$Title) {
 
 # Like the X.
 function Close-Window($Window) { $null = [Native.Windows]::PostMessage($Window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+
+# What Windows tells every program when somebody signs out, but only to this one.
+function Invoke-SignOut($App) {
+    $windows = @(); $window = [IntPtr]::Zero
+    while (($window = [Native.Windows]::FindWindowEx([IntPtr]::Zero, $window, [NullString]::Value, [NullString]::Value)) -ne [IntPtr]::Zero) { $windows += $window }
+    foreach ($window in $windows) {
+        $process = 0
+        $null = [Native.Windows]::GetWindowThreadProcessId($window, [ref]$process)
+        if ($process -eq $App.Id) { $null = [Native.Windows]::PostMessage($window, 0x11, [IntPtr]::Zero, [IntPtr]::Zero) }
+    }
+}
 
 # Everything in a window that has a name like this one, the way a screen reader finds it.
 function Find-Part($Window, [string]$Name) {

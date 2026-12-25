@@ -3,6 +3,7 @@
 param([int]$TextSize = 150) # percent, 100 to 225
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This would change how everything on this computer looks.' }
+. "$PSScriptRoot/checks.ps1"
 
 $key = 'HKCU:\Software\Microsoft\Accessibility'
 if (-not (Test-Path $key)) { New-Item $key | Out-Null }
@@ -10,11 +11,7 @@ Set-ItemProperty $key TextScaleFactor $TextSize -Type DWord
 
 # Opening a theme turns it on, and shows the settings.
 Start-Process "$env:SystemRoot\Resources\Ease of Access Themes\hcwhite.theme"
-Add-Type -AssemblyName System.Windows.Forms
-for ($i = 0; -not [Windows.Forms.SystemInformation]::HighContrast; $i++) {
-    if ($i -gt 60) { throw 'Windows did not turn the contrast theme on.' }
-    Start-Sleep -Milliseconds 500
-}
+Wait-Until { [Native.Windows]::HasContrast() } 30 'Windows did not turn the contrast theme on.'
 Start-Sleep 3
 Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
 

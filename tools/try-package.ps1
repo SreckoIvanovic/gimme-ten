@@ -55,11 +55,20 @@ foreach ($hive in 'HKLM:', 'HKCU:') {
 }
 
 try {
+    '--- signing out while the first window is open'
+    $app = Start-Packaged
+    $null = Wait-Window $app 'Gimme Ten'
+    Invoke-SignOut $app
+    Assert ($app.WaitForExit(10000)) 'It keeps running.'
+    Wait-Log 'Exit \(code 0\)' 5
+    Assert (-not (Measure-Log 'Asked for')) 'It asked for the camera while it was closing.'
+
     '--- the first start'
     $app = Start-Packaged
     $window = Wait-Window $app 'Gimme Ten'
     Save-Screen 'package-welcome'
-    Wait-Log 'The camera is ' 10
+    Wait-Log 'The camera is ' 10 -Times 2
+    Assert (-not (Measure-Log 'Denied')) 'It lost the camera before anybody could say something about it.'
     Invoke-Button $window 'Try it with 3 squats'
     Wait-Log 'Start with Windows: on' 10
     if (Measure-Log 'The camera is UserPromptRequired') { # not on older versions of Windows

@@ -53,7 +53,7 @@ try {
     Save-Screen 'colours-3-break'
     Set-ItemProperty 'HKCU:\Software\Microsoft\Accessibility' TextScaleFactor 100
     Start-Process "$env:SystemRoot\Resources\Themes\aero.theme"
-    Wait-Until { -not [Windows.Forms.SystemInformation]::HighContrast } 30 'Windows keeps the contrast theme.'
+    Wait-Until { -not [Native.Windows]::HasContrast() } 30 'Windows keeps the contrast theme.'
     Wait-Seconds 1
     Save-Screen 'colours-4-break-goes-on'
     Assert (-not (Measure-Log 'Break ended')) 'That was too late to say anything.'
