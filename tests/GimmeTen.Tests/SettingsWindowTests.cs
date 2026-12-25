@@ -89,6 +89,11 @@ public class SettingsWindowTests : TempFolder
 
     private static IEnumerable<AutomationPeer> Below(AutomationPeer peer) => (peer.GetChildren() ?? []).SelectMany(p => Below(p).Prepend(p));
 
+    /// <summary>What a screen reader finds in there first. A window does the same with what is in it.</summary>
+    private static IEnumerable<AutomationPeer> First(DependencyObject part) =>
+        part is UIElement element && UIElementAutomationPeer.CreatePeerForElement(element) is { } peer ? [peer]
+        : Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(part)).SelectMany(i => First(VisualTreeHelper.GetChild(part, i)));
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -99,13 +104,46 @@ public class SettingsWindowTests : TempFolder
         new StatsStore(Path.Combine(Folder, "stats.json")).Record(BreakOutcome.Completed, 10, DateTime.Now);
         var content = Ui.Inside(welcome ? new WelcomeWindow(settings.Current) : Open(settings));
         Ui.Fit(content, 1200, 900, 1);
-        var window = All<UIElement>(content).Select(UIElementAutomationPeer.CreatePeerForElement).First(p => p != null);
 
-        var parts = Below(window).ToArray();
+        var parts = First(content).SelectMany(p => Below(p).Prepend(p)).ToArray();
         Assert.Contains(parts, p => p.GetAutomationControlType() == AutomationControlType.Button);
         var nameless = parts.Where(p => string.IsNullOrWhiteSpace(p.GetName())).Select(p => p.GetAutomationControlType()).ToHashSet();
         nameless.Remove(AutomationControlType.ScrollBar);
+        nameless.Remove(AutomationControlType.Pane); // what can be scrolled
         Assert.Empty(nameless);
+    });
+
+    /// <summary>On a small screen or with larger letters there is no room for everything. Then the picture gives way first.</summary>
+    /// <param name="wide">The screen without the taskbar, like the height.</param>
+    [Theory]
+    [InlineData(1536, 816, 1, 204, 204)]
+    [InlineData(1093, 566, 1, 90, 160)] // a laptop with 1366 x 768 at 125%
+    [InlineData(1024, 720, 1.5, 0, 0)]
+    [InlineData(1536, 816, 2.25, 0, 0)]
+    public Task What_can_be_chosen_in_the_first_window_can_always_be_seen(double wide, double high, double text, double pictureFrom, double pictureTo) => Ui.RunWith(null, text, () =>
+    {
+        var usual = Look.AskScreen;
+        Look.AskScreen = () => new Size(wide, high);
+        try
+        {
+            var content = Ui.Inside(new WelcomeWindow(new Settings()));
+            var size = Ui.Measure(content, new Size(double.PositiveInfinity, double.PositiveInfinity), 1);
+            Ui.Fit(content, (int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), 1);
+            Ui.Draw(content, $"first-{wide}x{high}-{text * 100}", 1);
+
+            Assert.InRange(content.ActualHeight, 100, high);
+            Assert.InRange(content.ActualWidth, 100, wide);
+            var room = new Rect(content.RenderSize);
+            foreach (string name in new[] { "AutoStartSwitch", "TryButton", "LaterButton" })
+            {
+                var control = All<ButtonBase>(content).Single(b => b.Name == name);
+                Assert.True(room.Contains(control.TransformToAncestor(content).TransformBounds(new Rect(control.RenderSize))), name);
+            }
+            Assert.InRange(All<SquattingBlind>(content).Single().ActualHeight, pictureFrom, pictureTo);
+            // Only the largest letters need more room than there is without the picture.
+            Assert.Equal(text > 2, All<ScrollViewer>(content).First().ScrollableHeight > 0);
+        }
+        finally { Look.AskScreen = usual; }
     });
 
     [Fact]

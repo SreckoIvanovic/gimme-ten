@@ -10,7 +10,8 @@ internal partial class WelcomeWindow : Window
         Look.Update();
         InitializeComponent();
         TitleBar.Follow(this);
-        Blind.Height *= Look.Grow(this, Words);
+        All.PictureHeight *= Look.Grow(this, Words);
+        Choices.LayoutTransform = Words.LayoutTransform;
         Heading.Text = $"{Texts.Squats(settings.Squats)} every {settings.IntervalMinutes} minutes";
         LaterButton.Content = $"No, see you in {settings.IntervalMinutes} minutes";
         Blind.Number = settings.Squats;

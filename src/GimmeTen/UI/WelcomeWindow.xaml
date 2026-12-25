@@ -12,9 +12,9 @@
             <Setter Property="Margin" Value="0,12,0,0"/>
         </Style>
     </Window.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel>
-            <ui:SquattingBlind x:Name="Blind" Height="204" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
+    <ui:PicturePanel x:Name="All" PictureHeight="204">
+        <ui:SquattingBlind x:Name="Blind" AutomationProperties.Name="A blind with a number made of light, which does squats"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel x:Name="Words" Width="546">
                 <Border Style="{StaticResource Row}" Padding="24,20">
                     <StackPanel>
@@ -25,14 +25,17 @@
                         <TextBlock Style="{StaticResource Point}" Text="To change this or choose a theme, click the icon next to the clock."/>
                     </StackPanel>
                 </Border>
-                <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" IsChecked="True"/>
-                <Border Style="{StaticResource RailBar}" Padding="24,16">
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="TryButton" Style="{StaticResource Primary}" Height="42" FontSize="17" Content="Try it with 3 squats" IsDefault="True" Click="Try_Click"/>
-                        <Button x:Name="LaterButton" Style="{StaticResource Quiet}" Height="42" FontSize="17" Margin="12,0,0,0" Click="Later_Click"/>
-                    </StackPanel>
-                </Border>
             </StackPanel>
+        </ScrollViewer>
+        <!-- It is on unless somebody turns it off, so it has to be seen before one of the buttons is pressed. -->
+        <StackPanel x:Name="Choices">
+            <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource Switch}" Content="Start with Windows" IsChecked="True"/>
+            <Border Style="{StaticResource RailBar}" Padding="24,16">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="TryButton" Style="{StaticResource Primary}" Height="42" FontSize="17" Content="Try it with 3 squats" IsDefault="True" Click="Try_Click"/>
+                    <Button x:Name="LaterButton" Style="{StaticResource Quiet}" Height="42" FontSize="17" Margin="12,0,0,0" Click="Later_Click"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
-    </ScrollViewer>
+    </ui:PicturePanel>
 </Window>
