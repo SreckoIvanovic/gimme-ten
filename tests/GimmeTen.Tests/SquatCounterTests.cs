@@ -159,13 +159,13 @@ public class SquatCounterTests
     }
 
     [Fact]
-    public void Says_whether_a_squat_fits_in_the_picture()
+    public void Knows_how_much_of_the_picture_is_left_below()
     {
         var counter = Watch(new Person { Face = 100, StandingAt = 200 }.Moves(2, _ => 0));
 
         Assert.Equal(SquatPhase.Standing, counter.Phase);
-        Assert.True(counter.HasRoomBelow(720));
-        Assert.False(counter.HasRoomBelow(380));
+        Assert.Equal(5.2, counter.RoomBelow(720)!.Value, tolerance: 0.2);
+        Assert.Null(new SquatCounter().RoomBelow(720));
     }
 
     [Fact]

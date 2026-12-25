@@ -31,7 +31,7 @@ public enum BreakOutcome
 }
 
 /// <summary>What to tell the person right now.</summary>
-public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, StandStill, Ready, Deeper, LastOne }
+public enum BreakHint { None, StandUp, NoFace, StepBack, TiltUp, TiltDown, StandStill, Ready, Deeper, LastOne }
 
 /// <summary>
 /// One break from the moment the cover comes down. Knows nothing about windows or cameras: it gets the time, what the
@@ -48,13 +48,12 @@ public sealed class BreakSession
     private const double DoneSeconds = 2.2;
     private const double HintSeconds = 0.5;     // a hint has to be true for this long, so they don't flicker
     private const double DeeperSeconds = 2.5;
-    private const double BigFace = 0.21;        // of the picture's height: closer than that, stepping back helps most
 
     private readonly SquatCounter _counter = new();
     private double _now, _lastFrame, _lastFace, _countdownEnds, _doneAt, _deeperUntil = double.NegativeInfinity, _deepest;
     private BreakHint _candidate = BreakHint.StandUp;
     private double _candidateSince;
-    private HeadSample _sample;
+    private BreakHint? _problem;
     private bool _everSeen;
 
     private readonly double _maxSeconds;
@@ -115,15 +114,15 @@ public sealed class BreakSession
     public void See(HeadSample sample)
     {
         if (!NeedsCamera) return;
-        _sample = sample;
         _lastFrame = _now;
         if (Phase == BreakPhase.Starting) (Phase, _lastFace) = (BreakPhase.Framing, _now);
-        if (sample.Face == null) return;
+        if (sample.Face is not { } face) return;
         _lastFace = _now;
         _everSeen = true;
 
         _counter.Add(sample.ToFrame());
-        InPlace = _counter.Phase != SquatPhase.Calibrating && _counter.HasRoomBelow(sample.FrameHeight);
+        _problem = Placement.Problem(_counter, face, sample.FrameHeight, InPlace);
+        InPlace = _problem == null;
         if (Phase == BreakPhase.Framing && InPlace)
         {
             Phase = BreakPhase.Counting;
@@ -203,13 +202,9 @@ public sealed class BreakSession
         if (lost > (Phase == BreakPhase.Framing ? OfferAfterLost : 3)) return BreakHint.NoFace;
         if (!_everSeen || (Phase == BreakPhase.Framing && lost > 1.5)) return BreakHint.StandUp;
 
-        if (_counter.Phase == SquatPhase.Calibrating)
-            return Phase == BreakPhase.Framing && TooClose ? BreakHint.StandUp : BreakHint.StandStill;
-        if (!_counter.HasRoomBelow(_sample.FrameHeight)) return TooClose ? BreakHint.StepBack : BreakHint.TiltUp;
+        if (_problem is { } problem) return problem;
         if (_now < _deeperUntil) return BreakHint.Deeper;
         if (Count == 0) return BreakHint.Ready;
         return Count == Target - 1 ? BreakHint.LastOne : BreakHint.None;
     }
-
-    private bool TooClose => _sample.Face is { } f && f.Height > BigFace * _sample.FrameHeight;
 }

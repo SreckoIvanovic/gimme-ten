@@ -29,6 +29,8 @@ internal partial class CameraCheckWindow : Window
     private IHeadSource? _source;
     private SquatCounter _counter = new();
     private HeadSample _last;
+    private BreakHint? _problem;
+    private bool _fits;
     private readonly Queue<double> _pictureTimes = new(), _sampleTimes = new();
     private readonly Queue<bool> _found = new();
     private CameraPicture? _picture;
@@ -98,6 +100,7 @@ internal partial class CameraCheckWindow : Window
             await source.StartAsync();
             Placeholder.Text = "";
             _counter = new SquatCounter();
+            _fits = false;
             CameraButton.Content = "Turn off the camera";
             RecordButton.IsEnabled = true;
             _refresh.Start();
@@ -143,7 +146,8 @@ internal partial class CameraCheckWindow : Window
             Count.Text = _counter.Count.ToString(CultureInfo.InvariantCulture);
             _sounds.Count(Math.Min(_counter.Count, 10), 10);
         }
-        View.Ready = _counter.Phase != SquatPhase.Calibrating && _counter.HasRoomBelow(sample.FrameHeight);
+        if (sample.Face is { } face) _fits = (_problem = Placement.Problem(_counter, face, sample.FrameHeight, _fits)) == null;
+        View.Ready = _fits;
         View.Show(sample, _counter.LineY, _counter.Drop / _counter.DownAt);
 
         Remember(_sampleTimes, _clock.Elapsed.TotalSeconds, 2);
@@ -170,13 +174,12 @@ internal partial class CameraCheckWindow : Window
         _values["Face width"].Text = _last.Face is { } f ? $"{f.Width:0} px" : "-";
         _values["Face height"].Text = _last.Face is { } g ? $"{g.Height:0} px" : "-";
         _values["Drop"].Text = string.Create(CultureInfo.InvariantCulture, $"{_counter.Drop:0.0} of {_counter.DownAt:0.0}");
-        _values["Room below"].Text = _counter.Phase == SquatPhase.Calibrating ? "-" : _counter.HasRoomBelow(_last.FrameHeight) ? "yes" : "NO";
+        _values["Room below"].Text = _counter.RoomBelow(_last.FrameHeight) is { } room ? string.Create(CultureInfo.InvariantCulture, $"{room:0.0} faces") : "-";
         _values["Pictures per second"].Text = Rate(_pictureTimes);
         _values["Faces looked for per second"].Text = Rate(_sampleTimes);
         _values["Without a face (last 10 s)"].Text = _found.Count == 0 ? "-" : $"{100.0 * _found.Count(x => !x) / _found.Count:0} %";
         Phase.Text = _counter.IsLost ? "I can't see a face"
-            : _counter.Phase == SquatPhase.Calibrating ? "Stand still for a moment"
-            : !_counter.HasRoomBelow(_last.FrameHeight) ? "A squat won't fit: step back or tilt the screen up"
+            : _problem is { } problem ? Texts.Hint(problem)
             : _counter.Phase == SquatPhase.Down ? "Down" : "Ready";
     }
 

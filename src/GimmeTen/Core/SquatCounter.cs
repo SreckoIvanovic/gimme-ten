@@ -48,9 +48,14 @@ public sealed class SquatCounter
     /// <summary>Raised on the way up, once per squat.</summary>
     public event Action? Counted;
 
-    /// <summary>False when the head would leave the picture at the bottom: ask the person to step back or tilt the screen.</summary>
-    public bool HasRoomBelow(double frameHeight) =>
-        Phase == SquatPhase.Calibrating || (frameHeight - _standing) / _size > DownAt + 1.0;
+    /// <summary>Height of the face while standing, in pixels.</summary>
+    public double? StandingFace => Phase == SquatPhase.Calibrating ? null : _size;
+
+    /// <summary>From the head of the standing person to the bottom of the picture, in face heights.</summary>
+    public double? RoomBelow(double frameHeight) => Phase == SquatPhase.Calibrating ? null : (frameHeight - _standing) / _size;
+
+    /// <summary>The face touches the top edge: part of the head is outside of the picture.</summary>
+    public static bool IsCutOff(double centerY, double faceHeight) => centerY < (0.5 + RoomAbove) * faceHeight;
 
     public void Add(HeadFrame frame)
     {
@@ -112,8 +117,6 @@ public sealed class SquatCounter
         Drop = 0;
         Phase = SquatPhase.Standing;
     }
-
-    private static bool IsCutOff(double y, double height) => y < (0.5 + RoomAbove) * height;
 
     private void Recalibrate()
     {

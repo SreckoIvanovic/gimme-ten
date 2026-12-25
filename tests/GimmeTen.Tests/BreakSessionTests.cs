@@ -16,11 +16,13 @@ public class BreakSessionTests
         public readonly List<BreakOutcome> Outcomes = [];
         public double Now;
         public double? ReadyAt;
+        /// <summary>How many hints there were when the first squat was counted.</summary>
+        public int HintsBeforeFirst;
 
         public Stage(int squats = 10)
         {
             Session = new BreakSession(squats);
-            Session.Counted += Counts.Add;
+            Session.Counted += n => { Counts.Add(n); if (n == 1) HintsBeforeFirst = Hints.Count; };
             Session.Finished += Outcomes.Add;
             Session.BecameReady += () => ReadyAt = Now;
         }
@@ -71,6 +73,28 @@ public class BreakSessionTests
         Assert.Equal([BreakHint.StandUp, BreakHint.Ready, BreakHint.None, BreakHint.LastOne, BreakHint.None], stage.Hints);
     }
 
+    /// <summary>A real person in front of a real camera, see CameraTests. Once the squats start, nobody is sent anywhere.</summary>
+    [Theory]
+    [InlineData("real-2m-5.csv")]
+    [InlineData("real-2m-10.csv")]
+    [InlineData("real-1.5m-10.csv")]
+    [InlineData("real-1m-10.csv")]
+    [InlineData("real-near-10.csv")]
+    public void Recorded_squats_end_the_break(string file)
+    {
+        using var reader = File.OpenText(Path.Combine(AppContext.BaseDirectory, "Recordings", file));
+        var recording = HeadRecording.Load(reader);
+        var stage = new Stage(recording.Squats);
+        foreach (var s in recording.Samples)
+        {
+            stage.Wait(s.Seconds - stage.Now);
+            stage.Session.See(s);
+        }
+
+        Assert.Equal([BreakOutcome.Completed], stage.Outcomes);
+        Assert.All(stage.Hints[stage.HintsBeforeFirst..], h => Assert.True(h is BreakHint.None or BreakHint.Deeper or BreakHint.LastOne, string.Join(", ", stage.Hints)));
+    }
+
     [Fact]
     public void Squats_after_the_last_one_change_nothing()
     {
@@ -93,12 +117,32 @@ public class BreakSessionTests
     }
 
     [Fact]
-    public void Far_enough_but_low_in_the_picture_means_tilting_the_screen()
+    public void Low_in_the_picture_means_tilting_the_screen_down()
     {
         var stage = new Stage().Watch(new Person { Face = 110, StandingAt = 560 }.Moves(5, _ => 0));
 
+        Assert.Equal(BreakHint.TiltDown, stage.Session.Hint);
+        Assert.Null(stage.ReadyAt);
+    }
+
+    [Fact]
+    public void A_head_at_the_top_edge_means_tilting_the_screen_up()
+    {
+        var stage = new Stage().Watch(new Person { Face = 110, StandingAt = 58 }.Moves(5, _ => 0));
+
         Assert.Equal(BreakHint.TiltUp, stage.Session.Hint);
         Assert.Null(stage.ReadyAt);
+    }
+
+    [Fact]
+    public void Someone_at_the_border_is_not_sent_back_and_forth()
+    {
+        // Sways a little around the place where a squat just fits.
+        var stage = new Stage().Watch(new Person { Face = 100, StandingAt = 478 }.Moves(20, t => 0.2 * Math.Sin(t)));
+
+        Assert.NotNull(stage.ReadyAt);
+        Assert.Equal(BreakHint.Ready, stage.Hints[^1]);
+        Assert.Single(stage.Hints, BreakHint.Ready);
     }
 
     [Fact]
