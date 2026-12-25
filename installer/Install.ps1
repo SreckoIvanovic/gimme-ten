@@ -13,11 +13,14 @@ if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
 # Only the installed copy; one that was started from the source folder is left alone.
 Get-Process GimmeTen -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
-Start-Sleep -Milliseconds 800
 
 Write-Host "Installing to $dest" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item (Join-Path $publish 'GimmeTen.exe') $dest -Force
+# Windows holds on to the file for a moment after the old copy has ended.
+for ($try = 1; ; $try++) {
+    try { Copy-Item (Join-Path $publish 'GimmeTen.exe') $dest -Force; break }
+    catch { if ($try -eq 50) { throw }; Start-Sleep -Milliseconds 200 }
+}
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $dest -Force
 
 $shell = New-Object -ComObject WScript.Shell
