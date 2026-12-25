@@ -63,6 +63,19 @@ internal sealed class HiddenApp : IDisposable
         });
     }
 
+    /// <summary>What Windows tells every program when somebody signs out or shuts the computer down.</summary>
+    public Task SignOut() => There(() =>
+    {
+        const int QueryEndSession = 0x11;
+        var windows = new List<IntPtr>();
+        EnumDesktopWindows(_desktop, (window, _) => { windows.Add(window); return true; }, IntPtr.Zero);
+        foreach (var window in windows)
+        {
+            _ = GetWindowThreadProcessId(window, out int process);
+            if (process == _app.Id) PostMessage(window, QueryEndSession, IntPtr.Zero, IntPtr.Zero);
+        }
+    });
+
     /// <summary>On a thread that belongs to its desktop. The windows of one desktop don't exist for another.</summary>
     private Task There(Action action)
     {
@@ -179,6 +192,7 @@ internal sealed class HiddenApp : IDisposable
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetThreadDesktop(IntPtr desktop);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? kind, string? title);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateProcess(string? program, StringBuilder command, IntPtr processSecurity, IntPtr threadSecurity, bool inherit, uint flags,
         IntPtr environment, string? folder, ref STARTUPINFO start, out PROCESS_INFORMATION process);

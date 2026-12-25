@@ -133,6 +133,42 @@ public class HangingAgainTests : TempFolder
     }
 }
 
+public class SigningOutTests : TempFolder
+{
+    [Fact]
+    public async Task In_the_middle_of_a_break_the_camera_goes_off_first()
+    {
+        Write("settings.json", "{ \"Welcomed\": true }");
+        using var app = new HiddenApp(Folder, "--no-camera");
+        await app.Wrote("Started (pid ");
+        await app.PressInSettings("Try 3 squats");
+        await app.Wrote("Camera on");
+        await Task.Delay(2000);
+
+        await app.SignOut();
+
+        Assert.Equal(0, await app.Ended(10));
+        Assert.True(await app.Wrote("Break ended: Interrupted") <= await app.Wrote("Camera off"));
+        await app.Wrote("Exit (code 0)");
+        Assert.DoesNotContain(app.Log, l => l.Text.Contains("error"));
+    }
+
+    [Fact]
+    public async Task The_first_window_comes_again_next_time()
+    {
+        using var app = new HiddenApp(Folder, "--no-camera");
+        await app.Wrote("Started (pid ");
+        for (int i = 0; i < 100 && app.Windows("Gimme Ten").Count == 0; i++) await Task.Delay(100);
+
+        await app.SignOut();
+
+        Assert.Equal(0, await app.Ended(10));
+        await app.Wrote("Exit (code 0)");
+        Assert.DoesNotContain(app.Log, l => l.Text.Contains("error"));
+        Assert.False(new SettingsStore(Path.Combine(Folder, "settings.json")).Current.Welcomed);
+    }
+}
+
 public class FailingAppTests : TempFolder
 {
     [Fact]

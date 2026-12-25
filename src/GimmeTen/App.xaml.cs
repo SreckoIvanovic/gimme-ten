@@ -121,12 +121,14 @@ public partial class App : Application
             _settings.Change(s => s.Welcomed = true);
             await AutoStart.SetAsync(autoStart);
         };
-        window.Closed += async (_, _) =>
+        // Not right away: when the whole app is being closed, nothing that waits here happens any more, and that's how it should be. A
+        // question that disappears together with the app counts as a no.
+        window.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
         {
             GiveMemoryBack();
             await CameraAccess.CheckAsync(ask: true); // now, and not in the middle of the first break
             if (tryNow) _controller!.TryOut();
-        };
+        });
         window.Show();
         window.Activate();
     }
