@@ -45,6 +45,20 @@ public class SquatCounterTests
     public void Slowly_coming_closer_while_squatting() =>
         Assert.Equal(10, Watch(new Person { Face = 70 }.Moves(32, Squats(count: 10), t => 1 + 0.3 * t / 31)).Count);
 
+    /// <summary>Close to the camera, the chin is below the picture at the bottom. The box around the face is less high then, but as wide as before.</summary>
+    [Fact]
+    public void A_chin_below_the_picture_does_not_look_like_stepping_back()
+    {
+        var squats = Squats(count: 10);
+        var frames = new Person().Moves(32, squats).Select(f => squats(f.Seconds) > 1.5 ? f with { FaceHeight = 0.7 * f.FaceHeight, FaceWidth = f.FaceHeight } : f);
+
+        Assert.Equal(10, Watch(frames).Count);
+    }
+
+    [Fact]
+    public void After_somebody_has_tilted_the_screen_the_squats_still_count() =>
+        Assert.Equal(10, Watch(new Person().Moves(36, t => Ease((t - 2) / 0.5) + Squats(start: 5, count: 10)(t))).Count);
+
     [Fact]
     public void Sits_close_then_gets_up_steps_back_and_does_ten()
     {

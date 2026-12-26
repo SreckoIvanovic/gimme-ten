@@ -232,6 +232,27 @@ public class BreakSessionTests
     }
 
     [Fact]
+    public void Whoever_rests_in_half_a_squat_still_hears_to_go_deeper()
+    {
+        // Two seconds down there, a little closer to the camera, as in every squat.
+        double Half(double t) => Ease(t - 2) - Ease(t - 5);
+        var stage = new Stage().Watch(new Person { Face = 80 }.Moves(9, t => 1.15 * Half(t), t => 1 + 0.2 * Half(t)));
+
+        Assert.Contains(BreakHint.Deeper, stage.Hints);
+    }
+
+    [Fact]
+    public void Whoever_steps_back_when_it_is_already_ready_can_start_there()
+    {
+        // That makes the head smaller and moves it down in the picture, almost as far as a squat.
+        double Back(double t) => Ease((t - 2) / 1.5);
+        var stage = new Stage(3).Watch(new Person { Face = 120, StandingAt = 200 }.Moves(16, t => 1.2 * Back(t) + Squats(1.6, start: 5.5, count: 3)(t), t => 1 - 0.28 * Back(t)));
+
+        Assert.Equal([1, 2, 3], stage.Counts);
+        Assert.Equal([BreakHint.StandUp, BreakHint.Ready, BreakHint.None, BreakHint.LastOne, BreakHint.None], stage.Hints);
+    }
+
+    [Fact]
     public void A_squat_that_turned_around_unseen_is_not_called_too_shallow()
     {
         // Seen until it is almost deep enough, and then not until the person stands again.

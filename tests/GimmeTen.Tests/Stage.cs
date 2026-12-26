@@ -39,7 +39,8 @@ internal sealed class Stage
         foreach (var f in frames)
         {
             while (Now < start + f.Seconds) Step();
-            Last = new HeadSample(Now, f.CenterY is { } y ? new FaceBox(640 - f.FaceHeight / 2, y - f.FaceHeight / 2, f.FaceHeight, f.FaceHeight) : null, Width, Height, Light);
+            double wide = f.FaceWidth ?? f.FaceHeight;
+            Last = new HeadSample(Now, f.CenterY is { } y ? new FaceBox(640 - wide / 2, y - f.FaceHeight / 2, wide, f.FaceHeight) : null, Width, Height, Light);
             Session.See(Last);
         }
         return this;
