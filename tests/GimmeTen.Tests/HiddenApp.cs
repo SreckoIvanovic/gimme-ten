@@ -30,14 +30,14 @@ internal sealed class HiddenApp : IDisposable
         _command = $"\"{Path.Combine(AppContext.BaseDirectory, "GimmeTen.exe")}\" {string.Join(' ', switches)} --mute --data \"{folder}\"";
         _desktop = CreateDesktop(_name, IntPtr.Zero, IntPtr.Zero, 0, GenericAll, IntPtr.Zero);
         if (_desktop == IntPtr.Zero) throw new Win32Exception();
-        try { _app = Start(); }
+        try { _app = Start(_command); }
         catch { CloseDesktop(_desktop); throw; }
     }
 
-    private Process Start()
+    private Process Start(string command)
     {
         var start = new STARTUPINFO { Size = Marshal.SizeOf<STARTUPINFO>(), Desktop = @"WinSta0\" + _name };
-        if (!CreateProcess(null, new StringBuilder(_command), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref start, out var started)) throw new Win32Exception();
+        if (!CreateProcess(null, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref start, out var started)) throw new Win32Exception();
         var process = Process.GetProcessById(started.ProcessId);
         _ = process.SafeHandle; // without this there is no exit code later
         CloseHandle(started.Process);
@@ -48,16 +48,20 @@ internal sealed class HiddenApp : IDisposable
     /// <summary>Starts it a second time, which opens the settings of the first one, and presses a button in there.</summary>
     public async Task PressInSettings(string button)
     {
-        using (var second = Start()) await second.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        using (var second = Start(_command.Replace("--again ", ""))) await second.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
         await There(() =>
         {
             for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 20; Thread.Sleep(100))
             {
                 var window = FindWindow(null, "Gimme Ten settings");
                 if (window == IntPtr.Zero || !IsWindowVisible(window)) continue;
-                if (AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, button)) is not { } found) continue;
-                ((InvokePattern)found.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                return;
+                try
+                {
+                    if (AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, button)) is not { } found) continue;
+                    ((InvokePattern)found.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                    return;
+                }
+                catch (Exception ex) when (ex is COMException or ElementNotAvailableException or TimeoutException) { } // the window is still busy with opening
             }
             throw new TimeoutException($"There is no \"{button}\" in the settings.");
         });
@@ -125,14 +129,15 @@ internal sealed class HiddenApp : IDisposable
         }
     }
 
-    /// <summary>When it wrote this. Fails with the whole log if it doesn't in time.</summary>
-    public async Task<DateTime> Wrote(string text, int seconds = 60)
+    /// <summary>When it wrote this, or wrote it for the second time. Fails with the whole log if it doesn't in time.</summary>
+    public async Task<DateTime> Wrote(string text, int seconds = 60, int times = 1)
     {
         for (var clock = Stopwatch.StartNew(); ; await Task.Delay(100))
         {
-            bool over = clock.Elapsed.TotalSeconds > (_app.HasExited ? 5 : seconds); // the last words come a moment later, or from the next copy
-            if (Log.FirstOrDefault(l => l.Text.StartsWith(text)) is { Text: not null } line) return line.At;
-            if (over) throw new InvalidOperationException($"\"{text}\" is not in the log:\n" + string.Join('\n', Log.Select(l => $"{l.At:HH:mm:ss.fff} {l.Text}")));
+            // The last words come a moment later. The next copy may take longer, when the computer is busy.
+            bool over = clock.Elapsed.TotalSeconds > (_app.HasExited && times == 1 ? 5 : seconds);
+            if (Log.Where(l => l.Text.StartsWith(text)).Skip(times - 1).FirstOrDefault() is { Text: not null } line) return line.At;
+            if (over) throw new InvalidOperationException($"\"{text}\" is not in the log{(times > 1 ? $" {times} times" : "")}:\n" + string.Join('\n', Log.Select(l => $"{l.At:HH:mm:ss.fff} {l.Text}")));
         }
     }
 

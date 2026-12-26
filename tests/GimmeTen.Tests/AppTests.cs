@@ -90,11 +90,11 @@ public class HangingAllDayTests : TempFolder
     {
         using var app = await HangInABreak(Folder);
 
-        await Until(() => Starts(app) == 2);
+        await app.Wrote("Started (pid ", times: 2);
 
         // The new one works: it still opens its settings for the next copy.
         await app.PressInSettings("Try 3 squats");
-        await Until(() => app.Log.Count(l => l.Text == "Break: 3 squats") == 2);
+        await app.Wrote("Break: 3 squats", times: 2);
     }
 
     internal static int Starts(HiddenApp app) => app.Log.Count(l => l.Text.StartsWith("Started (pid "));
@@ -114,12 +114,6 @@ public class HangingAllDayTests : TempFolder
         }
         catch { app.Dispose(); throw; }
     }
-
-    private static async Task Until(Func<bool> happened)
-    {
-        for (int i = 0; i < 100 && !happened(); i++) await Task.Delay(100);
-        Assert.True(happened());
-    }
 }
 
 public class HangingAgainTests : TempFolder
@@ -127,11 +121,34 @@ public class HangingAgainTests : TempFolder
     [Fact]
     public async Task An_app_that_hangs_a_second_time_stays_away()
     {
-        using var app = await HangingAllDayTests.HangInABreak(Folder, "--after=999999999");
+        using var app = await HangingAllDayTests.HangInABreak(Folder, "--again");
 
         await Task.Delay(3000);
 
         Assert.Equal(1, HangingAllDayTests.Starts(app));
+    }
+}
+
+public class StartingAgainTests : TempFolder
+{
+    /// <summary>Windows says that a process is gone a moment before it has closed what belonged to it.</summary>
+    [Fact]
+    public async Task The_new_one_waits_until_the_last_one_has_let_go_of_everything()
+    {
+        using var dies = new ManualResetEventSlim();
+        var last = new Thread(() => { using var running = new Mutex(true, App.NameFor(Folder) + ".Running"); dies.Wait(); });
+        last.Start();
+        try
+        {
+            using var app = new HiddenApp(Folder, "--no-camera", "--again");
+            await Task.Delay(3000);
+            Assert.Empty(app.Log);
+
+            dies.Set();
+
+            await app.Wrote("Started (pid ");
+        }
+        finally { dies.Set(); }
     }
 }
 

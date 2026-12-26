@@ -37,8 +37,7 @@ public partial class App : Application
         Motion.ForcedOff = _options.NoAnimations;
         Screens.Halved = _options.TwoScreens;
         string folder = _options.DataFolder ?? DefaultFolder();
-        if (_options.After is { } process) WaitForEnd(process);
-        if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne(_options.DataFolder)) { Shutdown(); return; }
+        if (!_options.Demo && !_options.CameraCheck && !IsOnlyOne()) { Shutdown(); return; }
 
         Log.Start(folder);
         Log.Write($"Started (pid {Environment.ProcessId}){string.Concat(e.Args.Select(a => " " + a))}");
@@ -81,7 +80,7 @@ public partial class App : Application
         ThreadPool.RegisterWaitForSingleObject(_showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
         _controller.Start();
         // Otherwise an app that hung once would be gone until the next sign-in. But if it hangs again, it had better stay away.
-        if (_options.After == null) BreakController.Closing += StartAgain;
+        if (!_options.Again) BreakController.Closing += StartAgain;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(UpdateLook); // maybe a contrast theme
         _ = CameraAccess.CheckAsync(ask: false);
         if (!_settings.Current.Welcomed) Welcome();
@@ -90,19 +89,8 @@ public partial class App : Application
     private static void StartAgain()
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!);
-        foreach (string arg in Environment.GetCommandLineArgs().Skip(1).Append($"--after={Environment.ProcessId}")) start.ArgumentList.Add(arg);
+        foreach (string arg in Environment.GetCommandLineArgs().Skip(1).Append("--again")) start.ArgumentList.Add(arg);
         Process.Start(start)?.Dispose();
-    }
-
-    /// <summary>There can only be one, and the last one is just being closed.</summary>
-    private static void WaitForEnd(int process)
-    {
-        try
-        {
-            using var last = Process.GetProcessById(process);
-            last.WaitForExit(10_000);
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // it's gone already
     }
 
     /// <summary>An open window follows at once, but a break ends in the colours it began with.</summary>
@@ -185,14 +173,23 @@ public partial class App : Application
     }
 
     /// <summary>Starting the app a second time opens the settings of the one that is already running.</summary>
-    private bool IsOnlyOne(string? folder)
+    private bool IsOnlyOne()
     {
-        string name = "GimmeTen" + (folder == null ? "" : "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder)))[..12]);
+        string name = NameFor(_options.DataFolder);
         _single = new Mutex(true, name + ".Running", out bool isFirst);
         _showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".ShowSettings");
-        if (!isFirst) _showSettings.Set();
-        return isFirst;
+        if (isFirst) return true;
+        if (!_options.Again) { _showSettings.Set(); return false; }
+
+        // The last one hung and is just being closed. It is not enough to wait for the end of its process: Windows says that it's gone a
+        // moment before everything that belonged to it is.
+        try { return _single.WaitOne(TimeSpan.FromSeconds(10)); }
+        catch (AbandonedMutexException) { return true; }
     }
+
+    /// <summary>For Windows, to tell this app from others, and copies with their own folder from each other.</summary>
+    internal static string NameFor(string? folder) =>
+        "GimmeTen" + (folder == null ? "" : "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder)))[..12]);
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {

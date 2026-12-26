@@ -35,10 +35,8 @@ public sealed record AppOptions
     public bool TwoScreens { get; init; }
     /// <summary>Keeps settings, statistics and the log in this folder instead of the usual one.</summary>
     public string? DataFolder { get; init; }
-    /// <summary>
-    /// Not for development: this is how the app starts itself again after it hung. It holds the id of the process that is about to end.
-    /// </summary>
-    public int? After { get; init; }
+    /// <summary>Not for development: this is how the app starts itself again after it hung.</summary>
+    public bool Again { get; init; }
     public IReadOnlyList<string> Unknown { get; init; } = [];
 
     public static AppOptions Parse(IReadOnlyList<string> args)
@@ -68,7 +66,7 @@ public sealed record AppOptions
                     if (value == null) i++;
                     options = options with { DataFolder = folder };
                     break;
-                case "--after" when int.TryParse(value, out int process): options = options with { After = process }; break;
+                case "--again": options = options with { Again = true }; break;
                 default: unknown.Add(args[i]); break;
             }
         }

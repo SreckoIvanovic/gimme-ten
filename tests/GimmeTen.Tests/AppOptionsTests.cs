@@ -25,7 +25,7 @@ public class AppOptionsTests
     }
 
     [Fact]
-    public void Started_again_after_it_hung() => Assert.Equal(1234, AppOptions.Parse(["--mute", "--after=1234"]).After);
+    public void Started_again_after_it_hung() => Assert.True(AppOptions.Parse(["--mute", "--again"]).Again);
 
     [Fact]
     public void No_camera_plays_squats_by_default() => Assert.Equal(FakeCamera.Squats, AppOptions.Parse(["--no-camera"]).NoCamera);
@@ -45,7 +45,6 @@ public class AppOptionsTests
     [InlineData("--nocamera")]
     [InlineData("demo")]
     [InlineData("--data")]
-    [InlineData("--after")]
-    [InlineData("--after=now")]
+    [InlineData("--after=1234")]
     public void Unknown_switches_are_reported(string arg) => Assert.Equal([arg], AppOptions.Parse([arg]).Unknown);
 }
