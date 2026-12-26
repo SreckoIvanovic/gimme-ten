@@ -13,23 +13,22 @@ internal readonly record struct Spot(double Away, double Up)
 internal sealed class CameraOnADesk(double up, double tilt, double view)
 {
     public const int Width = 1280, Height = 720;
-    private const double Face = 0.15;
+    private const double Across = 0.15, Down = 0.2; // the box around a face, in metres
 
     public FaceBox See(Spot head)
     {
         double angle = tilt * Math.PI / 180, focus = Width / 2 / Math.Tan(view * Math.PI / 360), above = head.Up - up;
         double forward = head.Away * Math.Cos(angle) + above * Math.Sin(angle), high = above * Math.Cos(angle) - head.Away * Math.Sin(angle);
-        double size = focus * Face / forward;
-        return new FaceBox((Width - size) / 2, Height / 2 - focus * high / forward - size / 2, size, size);
+        return new FaceBox((Width - focus * Across / forward) / 2, Height / 2 - focus * (high + Down / 2) / forward, focus * Across / forward, focus * Down / forward);
     }
 
     /// <summary>What Windows makes of it: it needs most of a face, and the box ends where the picture does.</summary>
     public FaceBox? Find(Spot head, Random random)
     {
         var face = See(head);
-        double size = face.Height * (0.96 + 0.08 * random.NextDouble()), y = face.CenterY + (random.NextDouble() - 0.5) * 0.06 * size;
-        double top = Math.Max(0, y - size / 2), bottom = Math.Min(Height, y + size / 2);
-        return bottom - top > 0.7 * size && random.NextDouble() > 0.1 ? new FaceBox((Width - size) / 2, top, size, bottom - top) : null;
+        double size = 0.96 + 0.08 * random.NextDouble(), across = size * face.Width, down = size * face.Height, y = face.CenterY + (random.NextDouble() - 0.5) * 0.06 * down;
+        double top = Math.Max(0, y - down / 2), bottom = Math.Min(Height, y + down / 2);
+        return bottom - top > 0.7 * down && random.NextDouble() > 0.1 ? new FaceBox((Width - across) / 2, top, across, bottom - top) : null;
     }
 }
 

@@ -181,6 +181,7 @@ public sealed class SquatCounter
     {
         _standing = _y = head.Y;
         (_size, _width) = (head.Height, head.Width);
+        _low = _top = head;
         _moved = 0;
         Drop = _lastDrop = 0;
         Phase = SquatPhase.Standing;
