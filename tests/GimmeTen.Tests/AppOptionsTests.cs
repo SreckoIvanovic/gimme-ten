@@ -45,6 +45,6 @@ public class AppOptionsTests
     [InlineData("--nocamera")]
     [InlineData("demo")]
     [InlineData("--data")]
-    [InlineData("--after=1234")]
+    [InlineData("--something=1234")]
     public void Unknown_switches_are_reported(string arg) => Assert.Equal([arg], AppOptions.Parse([arg]).Unknown);
 }

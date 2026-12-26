@@ -88,9 +88,9 @@ settings you see your last four weeks: a column for every day and a light for ev
 the arrow keys, to read what happened. The settings are stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per
 day in `stats.json` next to it.
 
-A squat wasn't counted? `log.txt` in the same folder says how deep each one was and how much room the picture had for it. With
-`"RecordBreaks": true` in `settings.json` the app also keeps where your head was during the last 20 breaks, as numbers. Such a file shows
-exactly what the counter saw, so it helps a lot in an [issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
+A squat wasn't counted? `log.txt` in the same folder says how deep each one was, how much room the picture had for it and how light it
+was. With `"RecordBreaks": true` in `settings.json` the app also keeps where your head was during the last 20 breaks, as numbers. Such a
+file shows exactly what the counter saw, so it helps a lot in an [issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
 
 ## How it works
 
@@ -100,8 +100,11 @@ exactly what the counter saw, so it helps a lot in an [issue](https://github.com
   [finder](src/GimmeTen/Camera/FaceFinder.cs) looks a second time: from closer up, where the head was, with some of the smear taken back.
   [Tests](tests/GimmeTen.Tests/SquatPictureTests.cs) make a portrait squat in a made-up dark room and count along.
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
-  still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. When the face
-  gets bigger or smaller, you have moved, and it starts over from there.
+  still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. In a squat the
+  face never gets narrower. So when it does, you have stepped back, and it starts over from there. [Tests](tests/GimmeTen.Tests/WalkTests.cs)
+  let a thousand invented people at a time walk around in front of a camera.
+- **More than one face:** the [picker](src/GimmeTen/Core/FacePicker.cs) follows all of them and counts for the one who does the squats, not for
+  someone on the sofa or a portrait on the wall.
 - **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture with holes in it. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
   picture with only a pixel or a few for every hole. From one frame to the next, that is all that changes.
 - **The themes of the blind:** each is a few [colours](src/GimmeTen/Core/Themes.cs) and a [shape for the holes](src/GimmeTen/Core/Weave.cs). [Tests](tests/GimmeTen.Tests/ThemeTests.cs)
