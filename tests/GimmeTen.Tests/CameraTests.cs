@@ -15,7 +15,7 @@ public class CameraTests
         try
         {
             Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("sr-Latn-BA"); // writes 1,5
-            var recording = new HeadRecording(10, "2 m, daylight", [new(0.067, new FaceBox(1.5, 2, 80, 80.5), 1280, 720), new(0.133, null, 1280, 720)]);
+            var recording = new HeadRecording(10, "2 m, daylight", [new(0.067, new FaceBox(1.5, 2, 80, 80.5), 1280, 720), new(0.133, null, 1280, 720, Light: 17.5), new(0.2, new FaceBox(400, 2, 80, 80), 1280, 720, 60, Who: 1)]);
             var text = new StringWriter();
 
             recording.Save(text);

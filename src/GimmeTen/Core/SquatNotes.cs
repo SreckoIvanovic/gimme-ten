@@ -10,8 +10,8 @@ public sealed class SquatNotes
 
     private readonly SquatCounter _counter;
     private SquatPhase _phase = SquatPhase.Calibrating;
-    private double _deepest, _room, _started, _now, _seen;
-    private int _count, _missed, _pictures, _faces;
+    private double _deepest, _room, _started, _now, _seen, _light;
+    private int _count, _missed, _pictures, _faces, _lit;
     private bool _told, _comesUp;
 
     public SquatNotes(SquatCounter counter) => _counter = counter;
@@ -22,6 +22,7 @@ public sealed class SquatNotes
     {
         _now = sample.Seconds;
         if (_pictures++ == 0) _started = _now;
+        if (sample.Light is { } light) (_light, _lit) = (_light + light, _lit + 1);
         if (sample.Face == null) return null;
         double gone = _now - _seen;
         (_seen, _room) = (_now, _counter.RoomBelow(sample.FrameHeight) ?? _room);
@@ -59,7 +60,8 @@ public sealed class SquatNotes
 
     /// <summary>How well the person was seen, or null when there were no pictures.</summary>
     public string? Summary => _pictures == 0 ? null
-        : FormattableString.Invariant($"a face in {100.0 * _faces / _pictures:0}% of {_pictures} pictures, {_pictures / Math.Max(1, _now - _started):0} of them a second");
+        : FormattableString.Invariant($"a face in {100.0 * _faces / _pictures:0}% of {_pictures} pictures, {_pictures / Math.Max(1, _now - _started):0} of them a second")
+        + (_lit == 0 ? "" : FormattableString.Invariant($", {_light / _lit:0} of 255 bright"));
 
     private string Measures => FormattableString.Invariant($"{_deepest:0.0} deep, room for {_room:0.0}");
 }

@@ -8,7 +8,7 @@ namespace GimmeTen;
 /// </summary>
 public sealed record HeadRecording(int Squats, string Note, IReadOnlyList<HeadSample> Samples)
 {
-    private const string Header = "seconds,face_x,face_y,face_width,face_height,frame_width,frame_height";
+    private const string Header = "seconds,face_x,face_y,face_width,face_height,frame_width,frame_height,light,who";
 
     public void Save(TextWriter writer)
     {
@@ -18,7 +18,7 @@ public sealed record HeadRecording(int Squats, string Note, IReadOnlyList<HeadSa
         foreach (var s in Samples)
         {
             string face = s.Face is { } f ? $"{N(f.X)},{N(f.Y)},{N(f.Width)},{N(f.Height)}" : ",,,";
-            writer.WriteLine($"{s.Seconds.ToString("0.000", CultureInfo.InvariantCulture)},{face},{s.FrameWidth},{s.FrameHeight}");
+            writer.WriteLine($"{s.Seconds.ToString("0.000", CultureInfo.InvariantCulture)},{face},{s.FrameWidth},{s.FrameHeight},{(s.Light is { } light ? N(light) : "")},{s.Who}");
         }
     }
 
@@ -35,7 +35,8 @@ public sealed record HeadRecording(int Squats, string Note, IReadOnlyList<HeadSa
 
             string[] p = line.Split(',');
             FaceBox? face = p[1].Length == 0 ? null : new FaceBox(D(p[1]), D(p[2]), D(p[3]), D(p[4]));
-            samples.Add(new HeadSample(D(p[0]), face, (int)D(p[5]), (int)D(p[6])));
+            var (light, who) = p.Length < 9 ? ("", "0") : (p[7], p[8]); // the first recordings knew neither
+            samples.Add(new HeadSample(D(p[0]), face, (int)D(p[5]), (int)D(p[6]), light.Length == 0 ? null : D(light), (int)D(who)));
         }
         return new HeadRecording(squats, note, samples);
     }

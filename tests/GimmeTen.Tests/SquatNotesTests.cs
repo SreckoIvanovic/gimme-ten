@@ -53,6 +53,14 @@ public class SquatNotesTests : TempFolder
         Assert.Null(summary);
     }
 
+    [Fact]
+    public void Say_how_light_it_was()
+    {
+        Notes(3, [new(0, null, 1280, 720, 30), new(0.1, null, 1280, 720), new(0.2, new FaceBox(600, 200, 90, 90), 1280, 720, 50)], out string? summary);
+
+        Assert.Equal("a face in 33% of 3 pictures, 3 of them a second, 40 of 255 bright", summary);
+    }
+
     /// <summary>Real people. A squat that was counted is not called anything else as well.</summary>
     [Theory]
     [InlineData("real-2m-5.csv", "a face in 95% of 205 pictures, 10 of them a second")]
