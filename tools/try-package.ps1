@@ -107,7 +107,7 @@ try {
     Invoke-Button (Wait-Window $app 'Gimme Ten settings') 'Try 3 squats'
     Wait-Log 'Watchdog: ' 40
     Assert ($app.WaitForExit(10000)) 'It still hangs.'
-    Wait-Log 'Started \(pid \d+\).*--after=' 20
+    Wait-Log 'Started \(pid \d+\).*--again' 20
     $again = Get-Process GimmeTen
     Assert (@($again).Count -eq 1) 'It does not run again.'
     Wait-Until { (Get-Log)[-1] -match 'The camera is ' } 10 'It started outside of its package.' # only a package has that line
