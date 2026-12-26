@@ -29,15 +29,17 @@ public class SquatNotesTests : TempFolder
     public void Say_how_deep_every_squat_was_and_how_much_room_it_had() => Assert.Collection(
         Notes(new Person().Moves(8, Squats(depth: 2.2, count: 2))),
         n => Assert.Matches(@"^stands still, the face is (9|10)\d pixels high, room for 5\.\d$", n),
-        n => Assert.Matches(@"^squat 1, 2\.[012] deep, room for 5\.\d$", n),
-        n => Assert.Matches(@"^squat 2, 2\.[012] deep, room for 5\.\d$", n));
+        n => Assert.Matches(@"^squat 1, 2\.[012] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d$", n),
+        n => Assert.Matches(@"^squat 2, 2\.[012] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d$", n));
 
     [Fact]
     public void Say_why_one_did_not_count()
     {
-        void Say(string expected, List<string> notes) => Assert.Contains(notes, n => System.Text.RegularExpressions.Regex.IsMatch(n, $"^{expected}$"));
+        void Say(string expected, List<string> notes) =>
+            Assert.True(notes.Any(n => System.Text.RegularExpressions.Regex.IsMatch(n, $"^{expected}$")), string.Join('\n', notes));
 
-        Say(@"not a squat: 1\.[12] deep, room for 5\.\d", Notes(new Person().Moves(8, Squats(depth: 1.2, count: 1))));
+        Say(@"not a squat: 1\.[12] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d", Notes(new Person().Moves(8, Squats(depth: 1.2, count: 1))));
+        Say(@"not a squat: 1\.[56] deep, the face 1\.[789] times as big, room for 4\.9", Notes(new Person().Moves(8, Squats(depth: 1.6, count: 1), t => 1 + Squats(depth: 0.8, count: 1)(t))));
         Say(@"out of sight for [12]\.\d s, room for 1\.\d", Notes(new Person().Moves(8, Squats(depth: 2.8, count: 1)), 380)); // it ends below the picture
         Say("moved, so it starts over", Notes(new Person().Moves(8, _ => 0, t => 1 + Ease(t - 3))));
     }

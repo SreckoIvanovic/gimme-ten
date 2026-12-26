@@ -88,9 +88,10 @@ settings you see your last four weeks: a column for every day and a light for ev
 the arrow keys, to read what happened. The settings are stored in `%APPDATA%\GimmeTen\settings.json`, the number of breaks and squats per
 day in `stats.json` next to it.
 
-A squat wasn't counted? `log.txt` in the same folder says how deep each one was, how much room the picture had for it and how light it
-was. With `"RecordBreaks": true` in `settings.json` the app also keeps where your head was during the last 20 breaks, as numbers. Such a
-file shows exactly what the counter saw, so it helps a lot in an [issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
+A squat wasn't counted? `log.txt` in the same folder says how deep each one was, how much bigger your face got (you lean forward), how
+much room the picture had and how light it was. With `"RecordBreaks": true` in `settings.json` the app also keeps where your head was
+during the last 20 breaks, as numbers. Such a file shows exactly what the counter saw, so it helps a lot in an
+[issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
 
 ## How it works
 
