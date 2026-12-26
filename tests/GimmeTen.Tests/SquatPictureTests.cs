@@ -70,6 +70,26 @@ public class SquatPictureTests
         Assert.Equal(2, counted);
     }
 
+    /// <summary>While the person steps back, only the portrait has a face. So it is followed, until somebody does a squat.</summary>
+    [DetectorFact]
+    public async Task A_portrait_on_the_wall_gets_in_the_way_of_the_first_squat_only()
+    {
+        Portrait person = await Portrait.WithFaceAsync(90), wall = await Portrait.WithFaceAsync(95);
+        var camera = new FakeRoom(light: 0.35, noise: 8);
+        var finder = new FaceFinder(await FaceDetector.CreateAsync());
+        var counter = new SquatCounter();
+        for (double t = -1; t < Start + 3 * Period + 0.3; t += 1 / Fps)
+        {
+            double from = Drop(t, 3), to = Drop(t + 1 / Fps, 3), height = person.FaceHeight;
+            var picture = t < 0 ? camera.Picture((wall, 960, 250, 0))
+                : camera.Picture((wall, 960, 250, 0), (person, 500.0, 300 + (from + to) / 2 * height, Math.Abs(to - from) * height));
+            var face = await finder.FindAsync(picture, camera.Width, camera.Height, t);
+            counter.Add(new HeadSample(t, face, camera.Width, camera.Height, Who: finder.Who).ToFrame());
+        }
+
+        Assert.Equal((2, 1), (counter.Count, finder.Who));
+    }
+
     [DetectorFact]
     public async Task Someone_on_the_sofa_does_not_get_in_the_way()
     {

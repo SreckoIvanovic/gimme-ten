@@ -25,6 +25,9 @@ internal sealed class FaceFinder(FaceDetector detector)
     /// <summary>How often a face was looked for, how often it was there, and how often only the second look has found it.</summary>
     public (int All, int Found, int Second) Looks { get; private set; }
 
+    /// <summary>Changes when it is somebody else's face than before.</summary>
+    public int Who => _picker.Who;
+
     /// <summary>How bright the last picture was as a whole, from 0 (black) to 255.</summary>
     public double Light { get; private set; }
 

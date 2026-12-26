@@ -58,6 +58,55 @@ public class FacePickerTests
         Assert.All(picked.Select((f, i) => (f, i)), p => Assert.Equal(Person(6 + p.i / Fps), p.f));
     }
 
+    /// <summary>A portrait on the wall is as large as the person, or larger, and always there. But it does no squats.</summary>
+    [Theory]
+    [InlineData(1000, 230, 90)]
+    [InlineData(1000, 230, 160)]
+    [InlineData(560, 110, 95)] // just above the person
+    public void A_portrait_on_the_wall_is_only_followed_until_the_person_does_a_squat(double x, double y, double size)
+    {
+        var portrait = Face(x, y, size);
+        Watch(0, 1, _ => [Face(640, 400, 300), portrait]);
+        Watch(1, 3, _ => [portrait]); // the person steps back, with the back to the camera
+        Watch(3, 5, _ => [portrait, Face(600, 250, 100)]);
+
+        FaceBox Person(double t) => Face(600, Squatting(t - 5), 100);
+        var picked = Watch(5, 20, t => [portrait, Person(t)]);
+
+        Assert.All(picked.Select((f, i) => (f, i)).Skip((int)(3 * Fps)), p => Assert.Equal(Person(5 + p.i / Fps), p.f));
+
+        // Not even a long rest changes that.
+        Assert.All(Watch(20, 32, _ => [portrait, Face(600, 250, 100)]), f => Assert.Equal(Face(600, 250, 100), f));
+    }
+
+    [Theory]
+    [InlineData(60)]  // a face height lower than the person, and just as large
+    [InlineData(-60)]
+    [InlineData(0)]
+    public void With_a_portrait_on_the_wall_only_the_first_squats_are_lost(double lower)
+    {
+        var counter = new SquatCounter();
+        var squats = Person.Squats(seconds: 2.5, start: 5, count: 10, rest: 0.7);
+        for (double t = 0; t < 40; t += 1 / Fps)
+        {
+            FaceBox portrait = Face(1000, 250 + lower, 90), person = Face(600, 250 + 90 * squats(t), 90);
+            var face = t < 1 ? At(t, Face(640, 400, 300), portrait) : t < 3 ? At(t, portrait) : At(t, portrait, person);
+            counter.Add(new HeadSample(t, face, 1280, 720, Who: _picker.Who).ToFrame());
+        }
+
+        Assert.InRange(counter.Count, 9, 10);
+    }
+
+    [Fact]
+    public void Someone_who_gets_up_from_the_sofa_while_the_person_rests_does_not_take_over()
+    {
+        FaceBox person = Face(600, 250, 100);
+        Watch(0, 9, t => [Face(600, Squatting(t), 100), Face(1000, 420, 60)]);
+        Watch(9, 16, _ => [person, Face(1000, 420, 60)]);
+
+        Assert.All(Watch(16, 20, t => [person, Face(1000, 420 - 200 * Math.Min(1, t - 16), 60)]), f => Assert.Equal(person, f));
+    }
+
     [Fact]
     public void While_the_head_is_smeared_nobody_else_is_taken_for_it()
     {

@@ -1,7 +1,8 @@
 namespace GimmeTen;
 
 /// <summary>One camera frame: when it was taken, and the centre and size of the face box in pixels (no face: null).</summary>
-public readonly record struct HeadFrame(double Seconds, double? CenterY, double FaceHeight = 0, double? FaceWidth = null);
+/// <param name="Who">Another number means that it is somebody else's face than before.</param>
+public readonly record struct HeadFrame(double Seconds, double? CenterY, double FaceHeight = 0, double? FaceWidth = null, int Who = 0);
 
 public enum SquatPhase { Calibrating, Standing, Down }
 
@@ -42,7 +43,7 @@ public sealed class SquatCounter
     private readonly Queue<Head> _recent = new();
     private double _standing, _size, _width, _y, _now, _lastDrop, _movedSince, _lastSeen = double.NegativeInfinity;
     private Head _low = new(0, double.NegativeInfinity, 0, 0), _top; // the lowest one, and the highest one since then
-    private int _moved;
+    private int _moved, _who;
 
     public int Count { get; private set; }
     public SquatPhase Phase { get; private set; } = SquatPhase.Calibrating;
@@ -85,6 +86,12 @@ public sealed class SquatCounter
         double gone = frame.Seconds - _lastSeen, frames = Math.Clamp(gone * 15, 0, 15);
         if (Phase == SquatPhase.Standing && gone is > GoneAfterSeconds and < GoneForSeconds && Math.Max(_lastDrop, (y - _standing) / _size) > Sinking) Missed++;
         _lastSeen = frame.Seconds;
+        if (frame.Who != _who)
+        {
+            Recalibrate();
+            _recent.Clear();
+            (_who, _low) = (frame.Who, head);
+        }
 
         _recent.Enqueue(head);
         // As short as possible, but never shorter than it takes to tell that someone stands still.

@@ -150,7 +150,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
             capture.Dispose();
             Log.Write("Camera off");
             if (_finder?.Looks is { All: > 0 } looks)
-                Log.Write($"Looked for a face {looks.All} times: there {looks.Found} times, {looks.Second} of them only at a second look");
+                Log.Write($"Looked for a face {looks.All} times: there {looks.Found} times, {looks.Second} of them only at a second look. Another face than before: {_finder.Who} times");
         }
     }
 
@@ -251,7 +251,7 @@ internal sealed class CameraHeadSource(IReadOnlyList<string> preferred) : IHeadS
         try
         {
             var face = await _finder!.FindAsync(_gray, width, height, seconds);
-            if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height, _finder.Light));
+            if (!_stopping) Sampled?.Invoke(new HeadSample(seconds, face, width, height, _finder.Light, _finder.Who));
         }
         catch (Exception ex) { Log.Write("Face detection: " + ex.Message); }
         finally { Volatile.Write(ref _detecting, 0); }

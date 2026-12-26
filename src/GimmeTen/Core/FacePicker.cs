@@ -6,10 +6,10 @@ namespace GimmeTen;
 /// </summary>
 internal sealed class FacePicker
 {
-    // Seconds without the face, until somebody else can be the one. Longer in the middle of squats.
+    // Seconds without a face, until it is forgotten. Longer in the middle of squats.
     private const double GoneAfter = 1, GoneAfterWhileMoving = 2;
-    // Up or down by a face height within two seconds are squats. Whoever does them stays the one for a while.
-    private const double Moved = 1, MovedWithin = 2, MovingFor = 6;
+    // Down or up by a face height is half a squat. Whoever does that stays the one for a while.
+    private const double HalfASquat = 1, MovingFor = 6;
     // Of the picture's width. Whoever is that close still sits at the computer, or bends down to it.
     private const double TooCloseForSquats = 0.15;
     // Someone else has to be this much bigger, for this many seconds.
@@ -18,47 +18,59 @@ internal sealed class FacePicker
     // anywhere.
     private const double Sideways = 1.5, Smallest = 0.55, Largest = 1.8;
 
-    private readonly Queue<(double At, double Y)> _path = new();
-    private FaceBox? _face;
-    private double _seenAt, _movingUntil = double.NegativeInfinity;
+    private readonly List<Somebody> _all = [];
+    private Somebody? _one;
+    private FaceBox _last;
     private double? _closerSince;
 
+    /// <summary>Changes when somebody else is followed than before.</summary>
+    public int Who { get; private set; }
+
     /// <summary>Where the followed face was last, or null when it has been gone for too long.</summary>
-    public FaceBox? Followed(double now) => now - _seenAt <= (IsMoving(now) ? GoneAfterWhileMoving : GoneAfter) ? _face : null;
+    public FaceBox? Followed(double now) => _one is { } one && !one.IsGone(now) ? one.Face : null;
 
     /// <param name="faces">All faces in one picture.</param>
     /// <param name="now">When it was taken, in seconds.</param>
     /// <param name="pictureWidth">In the same pixels as the faces.</param>
     public FaceBox? Pick(IReadOnlyList<FaceBox> faces, double now, double pictureWidth)
     {
+        _all.RemoveAll(s => s.IsGone(now));
         if (faces.Count == 0) return null;
-        var closest = faces.MaxBy(f => f.Width);
-        if (Followed(now) is not { } last) return Follow(closest, now, pictureWidth, isNew: true);
 
-        var same = faces.Where(f => CanBe(f, last)).OrderBy(f => Difference(f, last)).Cast<FaceBox?>().FirstOrDefault();
-        if (same is not { } face) return null; // only others: better nobody than the wrong one
+        // Whose faces are these? The followed one comes first.
+        var left = faces.ToList();
+        foreach (var somebody in _all.OrderBy(s => s == _one ? 0 : 1).ToArray())
+            if (left.Where(f => CanBe(f, somebody.Face)).OrderBy(f => Difference(f, somebody.Face)).Cast<FaceBox?>().FirstOrDefault() is { } face)
+            {
+                somebody.See(face, now, pictureWidth);
+                left.Remove(face);
+            }
+        _all.AddRange(left.Select(f => new Somebody(f, now)));
+
+        var here = _all.Where(s => s.SeenAt == now).ToArray();
+        var closest = here.MaxBy(s => s.Face.Width)!;
+        if (_one == null || !_all.Contains(_one)) return Follow(closest);
+        if (_one.SeenAt != now) return null; // only others: better nobody than the wrong one
+
+        // A portrait on the wall can be as large as the person. But it does no squats.
+        if (here.MaxBy(s => s.Halves(now))! is var mover && mover.Halves(now) >= _one.Halves(now) + 2) return Follow(mover);
 
         // Someone turns around to step back from the computer, and for a moment only the one on the sofa has a face. So whoever is
-        // closer gets to be the one again. Only not during the squats, when someone may just be walking by.
-        if (closest.Width <= Closer * face.Width || IsMoving(now)) _closerSince = null;
-        else if (now - (_closerSince ??= now) >= CloserFor) return Follow(closest, now, pictureWidth, isNew: true);
-        return Follow(face, now, pictureWidth, isNew: false);
+        // closer gets to be the one again. But not once there were squats, when someone may just be walking by.
+        if (closest.Face.Width <= Closer * _one.Face.Width || _one.HasSquatted) _closerSince = null;
+        else if (now - (_closerSince ??= now) >= CloserFor) return Follow(closest);
+        return Follow(_one);
     }
 
-    private bool IsMoving(double now) => now < _movingUntil;
-
-    private FaceBox Follow(FaceBox face, double now, double pictureWidth, bool isNew)
+    private FaceBox Follow(Somebody one)
     {
-        if (isNew)
+        if (one != _one)
         {
-            _path.Clear();
-            (_movingUntil, _closerSince) = (double.NegativeInfinity, null);
+            // Whoever comes back to about the same place is no one else.
+            if (_one != null && (_all.Contains(_one) || !CanBe(one.Face, _last))) Who++;
+            (_one, _closerSince) = (one, null);
         }
-        (_face, _seenAt) = (face, now);
-        _path.Enqueue((now, face.CenterY));
-        while (_path.Peek().At < now - MovedWithin) _path.Dequeue();
-        if (face.Width < TooCloseForSquats * pictureWidth && _path.Max(p => p.Y) - _path.Min(p => p.Y) > Moved * face.Height) _movingUntil = now + MovingFor;
-        return face;
+        return _last = one.Face;
     }
 
     private static bool CanBe(FaceBox face, FaceBox last) =>
@@ -69,4 +81,32 @@ internal sealed class FacePicker
     private static double Difference(FaceBox face, FaceBox last) =>
         Math.Sqrt(Math.Pow(face.CenterX - last.CenterX, 2) + Math.Pow(face.CenterY - last.CenterY, 2)) / last.Width +
         3 * Math.Abs(Math.Log(face.Width / last.Width));
+
+    /// <summary>A person or a portrait, from one picture to the next.</summary>
+    private sealed class Somebody(FaceBox face, double now)
+    {
+        private readonly Queue<double> _halves = new();
+        private double _turn = face.CenterY; // the highest point on the way up, or the lowest on the way down
+        private bool _goesDown;
+
+        public FaceBox Face { get; private set; } = face;
+        public double SeenAt { get; private set; } = now;
+        public bool HasSquatted { get; private set; }
+
+        /// <summary>How many half squats there were in the last seconds.</summary>
+        public int Halves(double now) => _halves.Count(at => now - at < MovingFor);
+
+        public bool IsGone(double now) => now - SeenAt > (Halves(now) > 0 ? GoneAfterWhileMoving : GoneAfter);
+
+        public void See(FaceBox face, double now, double pictureWidth)
+        {
+            (Face, SeenAt) = (face, now);
+            if (_goesDown ? face.CenterY > _turn : face.CenterY < _turn) _turn = face.CenterY;
+            if (Math.Abs(face.CenterY - _turn) <= HalfASquat * face.Height) return;
+            (_turn, _goesDown) = (face.CenterY, !_goesDown);
+            if (face.Width >= TooCloseForSquats * pictureWidth) return;
+            _halves.Enqueue(now);
+            HasSquatted |= Halves(now) > 1;
+        }
+    }
 }
