@@ -26,13 +26,19 @@ public sealed class SquatCounter
     private const double Follow = 0.03;                 // people drift a little between squats
     private const double FollowUp = 0.15;               // standing is as high as the head goes, so upwards it is followed sooner
     private const double MinSize = 0.7, MaxSize = 1.4;  // of the face while standing: leaning in is not a squat
-    private const double SizePerDrop = 0.15;            // people lean forward at the bottom: measured up to 1.47 at a drop of 2.7
-    // Whoever steps back gets lower in the picture too, but in a squat no face gets smaller. The width says so even when the chin is
-    // below the picture: at the bottom of 45 real squats it was 1.02 to 1.8 times as wide, and in a single picture 0.92.
-    private const double Farther = 0.9, SameSize = 0.93;
+    // But people lean forward in a squat too. The face got 1.47 times as big from 1.5 m away (measured), and it's twice or more from
+    // close to the camera. On the way down that looks like leaning towards the screen, so the lowest point decides: a squat goes
+    // deeper for the same size. Bending down to the desk looks like a squat even there, but takes longer. So a face that rests has to
+    // be smaller than one that moves.
+    private const double LeansFrom = 0.7, CloserPerDrop = 0.8, CloserAtBottom = 1.5, CloserAtRest = 0.25;
+    // Whoever steps back gets lower in the picture too, but loses at least 0.17 of the size for every face height. In a squat that is
+    // less than 0.1, and only in front of a camera that looks down from a monitor. The width is what counts here: at the bottom the
+    // chin can be below the picture.
+    private const double FartherPerDrop = 0.13;
     private const double MovedSeconds = 0.24;
     private const int MovedFrames = 3;
-    private const double RestSeconds = 1.2;             // that long between standing and down: that's where the person stands now
+    private const double RestSeconds = 1.2;             // nobody stops for that long on the way down or up
+    private const double Halfway = 1.07;                // the size of a face in half a squat, at least
     private const double LostAfterSeconds = 1.5;
     // On the way down and up the face is blurred and not found for up to 0.65 s. Longer means that the bottom was not seen either.
     private const double GoneAfterSeconds = 0.8, GoneForSeconds = 4;
@@ -43,6 +49,7 @@ public sealed class SquatCounter
     private readonly Queue<Head> _recent = new();
     private double _standing, _size, _width, _y, _now, _lastDrop, _movedSince, _lastSeen = double.NegativeInfinity;
     private Head _low = new(0, double.NegativeInfinity, 0, 0), _top; // the lowest one, and the highest one since then
+    private Head _bottom;                               // the lowest one in this squat
     private int _moved, _who;
 
     public int Count { get; private set; }
@@ -111,7 +118,8 @@ public sealed class SquatCounter
 
         // Closer, farther or higher than where we started (someone got up from the chair), or the head doesn't fit in the
         // picture yet: start over from there. During the squats a head at the top edge is no reason to stop.
-        bool isFarther = head.Width < (Drop > 0.5 ? Farther : MinSize) * _width, isCloser = head.Height > (MaxSize + SizePerDrop * Math.Max(0, Drop)) * _size;
+        bool isFarther = head.Width < (Drop > 0.5 ? 1 - FartherPerDrop * Drop : MinSize) * _width;
+        bool isCloser = head.Height > (MaxSize + CloserPerDrop * Math.Max(0, Drop - LeansFrom)) * _size;
         if (isFarther || isCloser || (Phase == SquatPhase.Standing && (Drop < -0.5 || (Count == 0 && IsCutOff(y, head.Height)))))
         {
             if (_moved++ == 0) _movedSince = _now;
@@ -119,10 +127,13 @@ public sealed class SquatCounter
             return;
         }
         _moved = 0;
-        if (Drop > 0.5 && Drop < DownAt && Rests(RestSeconds) is { } rest && rest.Width < _width / SameSize)
+
+        // Wherever the head rests, that's where the person stands now, or bends down to something.
+        if (Rests(RestSeconds) is { } rest)
         {
-            Recalibrate();
-            return;
+            if (Phase == SquatPhase.Standing && Drop < 0.5) { StandAt(rest); return; }
+            bool standsLower = Drop < DownAt && rest.Width < Halfway * _width, isAtTheDesk = rest.Height > (MaxSize + CloserAtRest * Drop) * _size;
+            if (Drop > 0.5 && (standsLower || isAtTheDesk)) { Recalibrate(); return; }
         }
 
         if (Phase == SquatPhase.Standing)
@@ -133,15 +144,17 @@ public sealed class SquatCounter
                 _size += Share(Follow, frames) * (head.Height - _size);
                 _width += Share(Follow, frames) * (head.Width - _width);
             }
-            if (Drop > DownAt) Phase = SquatPhase.Down;
+            if (Drop > DownAt) (Phase, _bottom) = (SquatPhase.Down, head);
         }
         else if (Drop < UpAt)
         {
             Phase = SquatPhase.Standing;
+            if (_bottom.Height > (MaxSize + CloserAtBottom * ((_bottom.Y - _standing) / _size - DownAt)) * _size) return;
             Missed = 0;
             Count++;
             Counted?.Invoke();
         }
+        else if (y > _bottom.Y) _bottom = head;
     }
 
     /// <summary>Where the head has been for so long, or null if it moved.</summary>
@@ -163,16 +176,17 @@ public sealed class SquatCounter
     }
 
     /// <summary>
-    /// Whoever starts right away never stands still. But the top between two squats is standing too. If the face gets smaller on
-    /// the way down it was no squat: someone got up and walks away from the camera.
+    /// Whoever starts right away never stands still. But the top between two squats is standing too. If the face gets much smaller
+    /// on the way down it was no squat: someone got up and walks away from the camera.
     /// </summary>
     private void LookBetweenSquats(Head head)
     {
         if (head.Y - _top.Y <= DownAt * _top.Height) return;
-        if (_low.Y - _top.Y > DownAt * _top.Height && Math.Min(_low.Width, head.Width) > SameSize * _top.Width)
+        bool WasSquat(Head low) => (low.Y - _top.Y) / _top.Height is var drop && drop > DownAt && low.Width > (1 - FartherPerDrop * drop) * _top.Width;
+        if (WasSquat(_low) && WasSquat(head))
         {
             StandAt(_top);
-            (Phase, _y, Drop) = (SquatPhase.Down, head.Y, (head.Y - _standing) / _size);
+            (Phase, _bottom, _y, Drop) = (SquatPhase.Down, head, head.Y, (head.Y - _standing) / _size);
         }
         _low = _top = head;
     }

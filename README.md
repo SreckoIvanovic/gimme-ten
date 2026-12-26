@@ -100,9 +100,10 @@ file shows exactly what the counter saw, so it helps a lot in an [issue](https:/
   [finder](src/GimmeTen/Camera/FaceFinder.cs) looks a second time: from closer up, where the head was, with some of the smear taken back.
   [Tests](tests/GimmeTen.Tests/SquatPictureTests.cs) make a portrait squat in a made-up dark room and count along.
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
-  still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. In a squat the
-  face never gets narrower. So when it does, you have stepped back, and it starts over from there. [Tests](tests/GimmeTen.Tests/WalkTests.cs)
-  let a thousand invented people at a time walk around in front of a camera.
+  still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. A head also gets
+  lower in the picture when you step back or lean towards the screen. But then the face shrinks or grows more than it does in a squat, so
+  that doesn't count. [Tests](tests/GimmeTen.Tests/WalkTests.cs) let a thousand invented people at a time walk around in front of a
+  camera, once on a desk and once on top of a monitor.
 - **More than one face:** the [picker](src/GimmeTen/Core/FacePicker.cs) follows all of them and counts for the one who does the squats, not for
   someone on the sofa or a portrait on the wall.
 - **The blind:** [`Blind`](src/GimmeTen/UI/Blind.cs) repeats one small picture with holes in it. Behind it lies the [light](src/GimmeTen/Core/SlotLight.cs), a
