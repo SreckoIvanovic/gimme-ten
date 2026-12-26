@@ -50,7 +50,8 @@ internal sealed class Walker
     private readonly double _drop, _lean, _pace, _period;
     public readonly Random Random;
     public readonly CameraInARoom Camera;
-    public readonly Spot Near, Far, Desk, Chair, Screen; // at the desk, in the chair, and bent down to tilt the screen
+    /// <summary>At the desk, in the chair in front of it, bent down to tilt the screen, and on a stool where the squats are done.</summary>
+    public readonly Spot Near, Far, Desk, Chair, Screen, Stool;
 
     public Walker(int seed, Room room)
     {
@@ -59,7 +60,7 @@ internal sealed class Walker
         double camera = looksDown ? In(1.1, 1.6) : In(0.75, 1.25), head = In(1.45, 1.85), near = In(0.8, 1.5);
         Camera = new CameraInARoom(camera, looksDown ? In(-25, 5) : In(-5, 25), In(55, 80));
         (Near, Far, Desk) = (new(near, head), new(near + In(0.2, 1.2), head), new(0.8, head));
-        (Chair, Screen) = (new(0.65, camera + 0.2), new(0.6, camera + 0.25));
+        (Chair, Screen, Stool) = (new(0.65, camera + 0.2), new(0.6, camera + 0.25), new(Far.Away, head - 0.5));
         (_drop, _pace, _period) = (In(0.4, 0.6), In(0.3, 1.2), In(1.8, 3.5));
         _lean = room switch { Room.Laptop => In(0.05, 0.3), Room.Monitor => In(-0.05, 0.3), _ => In(0.3, 0.55) };
     }
@@ -73,8 +74,8 @@ internal sealed class Walker
 
     /// <summary>The whole head is in the picture there.</summary>
     public bool Fits(Spot at) => Camera.See(at) is var face && !SquatCounter.IsCutOff(face.CenterY, 1.05 * face.Height) && face.CenterY + 0.55 * face.Height < CameraInARoom.Height;
-    /// <summary>A squat too, and it is deep enough to be one.</summary>
-    public bool CanSquat(Spot at) => Fits(at) && Fits(Low(at)) && Camera.See(Low(at)).CenterY - Camera.See(at).CenterY > 1.75 * Camera.See(at).Height;
+    /// <summary>A squat too, and it is deep enough to be one. Nobody does it with the head above the keyboard.</summary>
+    public bool CanSquat(Spot at) => Low(at).Away > 0.5 && Fits(at) && Fits(Low(at)) && Camera.See(Low(at)).CenterY - Camera.See(at).CenterY > 1.75 * Camera.See(at).Height;
 
     private Spot Low(Spot at) => new(at.Away - _lean, at.Up - _drop);
 }
@@ -142,14 +143,55 @@ public class WalkTests
         AssertNearlyAll(Watch(room, p => p.CanSquat(p.Near) && p.CanSquat(p.Far),
             p => [.. p.Stand(p.Near, 1.5, 1.5), .. p.Squat(3, p.Near, 0.8), .. p.Walk(p.Near, p.Far), .. p.Stand(p.Far, 1, 2), .. p.Squat(3, p.Far, 0.8), .. p.Stand(p.Far, 1, 1)]), c => c == 6, butFor);
 
-    // The first one is over before it is clear where they stand.
+    // The first one is over before it is clear where they stand. It counts all the same: as soon as they stop, or go on with the second.
+    [Theory]
+    [InlineData(Room.Laptop, 0)]
+    [InlineData(Room.Laptop, 3)]
+    [InlineData(Room.Monitor, 0)]
+    [InlineData(Room.Monitor, 3)]
+    [InlineData(Room.Leaning, 0)]
+    [InlineData(Room.Leaning, 3)]
+    public void Someone_who_steps_back_and_starts_at_once_loses_nothing(Room room, double pause) =>
+        AssertNearlyAll(Watch(room, p => p.Fits(p.Near) && p.CanSquat(p.Far), p =>
+            [.. p.Stand(p.Near, 1.5, 1.5), .. p.Walk(p.Near, p.Far), .. p.Squat(1, p.Far, 0.1), .. p.Stand(p.Far, 0, pause), .. p.Squat(5, p.Far, 0.1), .. p.Stand(p.Far, 1, 1)]), c => c == 6);
+
+    // Before, nearly all of them had to do one more, and many two.
     [Theory]
     [InlineData(Room.Laptop)]
     [InlineData(Room.Monitor)]
     [InlineData(Room.Leaning)]
-    public void Someone_who_steps_back_and_starts_at_once_loses_one_squat_at_most(Room room) =>
-        AssertNearlyAll(Watch(room, p => p.Fits(p.Near) && p.CanSquat(p.Far),
-            p => [.. p.Stand(p.Near, 1.5, 1.5), .. p.Walk(p.Near, p.Far), .. p.Squat(6, p.Far, 0.1), .. p.Stand(p.Far, 1, 1)]), c => c is 5 or 6);
+    public void Someone_who_starts_while_still_stepping_back_loses_nothing(Room room) =>
+        AssertNearlyAll(Watch(room, p => p.CanSquat(p.Far), p =>
+            [.. p.Stand(p.Chair, 0.3, 3), new(1, p.Desk), .. p.Walk(p.Desk, Spot.Between(p.Far, p.Desk, p.In(0.1, 0.3))), .. p.Squat(6, p.Far, 0.1), .. p.Stand(p.Far, 1, 1)]), c => c == 6, butFor: 15);
+
+    // From a chair to standing is as far as from the bottom of a squat, but it isn't one. However short they were seen in it.
+    [Theory]
+    [InlineData(Room.Laptop, 0)]
+    [InlineData(Room.Laptop, 5)]
+    [InlineData(Room.Monitor, 0)]
+    [InlineData(Room.Monitor, 5)]
+    [InlineData(Room.Leaning, 0)]
+    [InlineData(Room.Leaning, 5)]
+    public void Getting_up_from_a_chair_is_not_a_squat(Room room, int squats) =>
+        AssertNearlyAll(Watch(room, p => p.CanSquat(p.Far), p =>
+            [.. p.Stand(p.Stool, 0.1, 5), new(1.2, p.Far), .. p.Squat(squats, p.Far, 0.1), .. p.Stand(p.Far, 1, 3)]), c => c == squats, butFor: 1);
+
+    [Theory]
+    [InlineData(Room.Laptop, 1)]
+    [InlineData(Room.Monitor, 1)]
+    [InlineData(Room.Leaning, 1)]
+    public void Getting_up_and_stepping_back_is_not_a_squat(Room room, int butFor) =>
+        AssertNearlyAll(Watch(room, p => true, p =>
+            [.. p.Stand(p.Chair, 0.1, 3), new(1, p.Desk), .. p.Stand(p.Desk, 0, 2), .. p.Walk(p.Desk, p.Far), .. p.Stand(p.Far, 1, 3)]), c => c == 0, butFor);
+
+    // The head goes down and comes up again there too. But it comes up closer to the camera than where they stand in the end.
+    [Theory]
+    [InlineData(Room.Laptop, 15)]
+    [InlineData(Room.Monitor, 5)]
+    [InlineData(Room.Leaning, 15)]
+    public void Tilting_the_screen_before_stepping_back_is_not_a_squat(Room room, int butFor) =>
+        AssertNearlyAll(Watch(room, p => p.Fits(p.Near), p =>
+            [.. p.Stand(p.Chair, 0.3, 3), new(1, p.Desk), .. p.Stand(p.Desk, 0, 1), new(0.7, p.Screen), .. p.Stand(p.Screen, 0.3, 4), new(0.7, p.Desk), .. p.Walk(p.Desk, p.Near), .. p.Stand(p.Near, 1, 3)]), c => c == 0, butFor);
 
     [Theory]
     [InlineData(Room.Laptop, 20)]

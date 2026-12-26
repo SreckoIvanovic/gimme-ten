@@ -32,6 +32,23 @@ public class SquatNotesTests : TempFolder
         n => Assert.Matches(@"^squat 1, 2\.[012] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d$", n),
         n => Assert.Matches(@"^squat 2, 2\.[012] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d$", n));
 
+    // The first one counts as soon as it is clear where the person stands. How deep it was is only known then too.
+    [Theory]
+    [InlineData(1, 2.0)] // stands still after it
+    [InlineData(3, 0.0)] // goes on with the next one
+    public void Say_it_about_the_first_one_too_when_nobody_waits_for_it(int squats, double rest)
+    {
+        static double Near(double t) => 1 - Ease((t - 0.2) / 1.7);
+        var down = Squats(seconds: 2.2, start: 1.3, count: squats, rest: rest);
+
+        var notes = Notes(new Person { Face = 90 }.Moves(10, t => 2.6 * Near(t) + down(t), t => 1 + 1.9 * Near(t)));
+
+        string squat = @" 2\.[0-3] deep, the face (0\.9|1\.[01]) times as big, room for 5\.\d";
+        string[] expected = [@"stands still, the face is 26\d pixels high, room for 1\.\d", "moved, so it starts over", "squat 1," + squat,
+            @"started at once, the face is (8|9)\d pixels high, room for 5\.\d", .. Enumerable.Range(2, squats - 1).Select(i => $"squat {i}," + squat)];
+        Assert.Matches($"^{string.Join('\n', expected)}$", string.Join('\n', notes));
+    }
+
     [Fact]
     public void Say_why_one_did_not_count()
     {

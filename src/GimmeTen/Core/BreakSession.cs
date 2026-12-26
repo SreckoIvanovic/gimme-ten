@@ -232,6 +232,7 @@ public sealed class BreakSession
         double needs = hint switch
         {
             BreakHint.Ready or BreakHint.LastOne => 0, // good news at once
+            BreakHint.None when _now - _progress < HintSeconds => 0, // a squat was counted, so it was fine as it was
             BreakHint.StandStill => 3 * HintSeconds,   // normally the counter needs less than a second
             _ => HintSeconds,
         };

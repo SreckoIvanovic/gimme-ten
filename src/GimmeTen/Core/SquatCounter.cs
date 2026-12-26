@@ -43,10 +43,13 @@ public sealed class SquatCounter
     // On the way down and up the face is blurred and not found for up to 0.65 s. Longer means that the bottom was not seen either.
     private const double GoneAfterSeconds = 0.8, GoneForSeconds = 4;
     private const double Sinking = 0.1;                 // face heights; more than a standing head moves
+    // A squat that is over before it's clear where the person stands: how far back to look for it, how long a head stays at the bottom
+    // at most, and what counts as the bottom or as the same height, in face heights. A chair is where it stays longer.
+    private const double TrailSeconds = 8, StaysDown = 1.6, SameHeight = 0.4;
 
     private readonly record struct Head(double Seconds, double Y, double Height, double Width);
 
-    private readonly Queue<Head> _recent = new();
+    private readonly Queue<Head> _recent = new(), _trail = new();
     private double _standing, _size, _width, _y, _now, _lastDrop, _movedSince, _lastSeen = double.NegativeInfinity;
     private Head _low = new(0, double.NegativeInfinity, 0, 0), _top; // the lowest one, and the highest one since then
     private Head _bottom;                               // the lowest one in this squat
@@ -73,7 +76,11 @@ public sealed class SquatCounter
     /// </summary>
     public int Missed { get; private set; }
 
-    /// <summary>Raised on the way up, once per squat.</summary>
+    /// <summary>Of the last squat that counted: how deep it was, in face heights, and how many times as big the face got.</summary>
+    public (double Deep, double Bigger) Last { get; private set; }
+
+    /// <summary>Raised on the way up, once per squat. For one that was over before it was clear where the person stands, it is raised
+    /// as soon as that is clear: when they stand still, or go down in the next one.</summary>
     public event Action? Counted;
 
     /// <summary>Height of the face while standing, in pixels.</summary>
@@ -97,9 +104,13 @@ public sealed class SquatCounter
         {
             Recalibrate();
             _recent.Clear();
+            _trail.Clear();
             (_who, _low) = (frame.Who, head);
         }
 
+        if (gone > GoneAfterSeconds) _trail.Clear();
+        _trail.Enqueue(head);
+        while (_now - _trail.Peek().Seconds > TrailSeconds) _trail.Dequeue();
         _recent.Enqueue(head);
         // As short as possible, but never shorter than it takes to tell that someone stands still.
         while (_recent.Count > StillFrames && _now - _recent.ElementAt(1).Seconds >= (Phase == SquatPhase.Calibrating ? StillSeconds : RestSeconds)) _recent.Dequeue();
@@ -149,12 +160,20 @@ public sealed class SquatCounter
         else if (Drop < UpAt)
         {
             Phase = SquatPhase.Standing;
-            if (_bottom.Height > (MaxSize + CloserAtBottom * ((_bottom.Y - _standing) / _size - DownAt)) * _size) return;
-            Missed = 0;
-            Count++;
-            Counted?.Invoke();
+            CountOne(_bottom);
         }
         else if (y > _bottom.Y) _bottom = head;
+    }
+
+    private void CountOne(Head bottom)
+    {
+        _trail.Clear(); // so that nothing finds this one again
+        double deep = (bottom.Y - _standing) / _size, bigger = bottom.Height / _size;
+        if (bigger > MaxSize + CloserAtBottom * (deep - DownAt)) return; // leaned towards the screen
+        Last = (deep, bigger);
+        Missed = 0;
+        Count++;
+        Counted?.Invoke();
     }
 
     /// <summary>Where the head has been for so long, or null if it moved.</summary>
@@ -171,7 +190,9 @@ public sealed class SquatCounter
     {
         StandsCutOff = false;
         if (Rests(StillSeconds) is not { } head || (StandsCutOff = IsCutOff(_recent.Min(r => r.Y), head.Height))) return false;
+        Head? first = BottomBefore(head);
         StandAt(head);
+        if (first is { } bottom) CountOne(bottom);
         return true;
     }
 
@@ -182,13 +203,37 @@ public sealed class SquatCounter
     private void LookBetweenSquats(Head head)
     {
         if (head.Y - _top.Y <= DownAt * _top.Height) return;
-        bool WasSquat(Head low) => (low.Y - _top.Y) / _top.Height is var drop && drop > DownAt && low.Width > (1 - FartherPerDrop * drop) * _top.Width;
-        if (WasSquat(_low) && WasSquat(head))
+        if (IsDeep(_low, _top) && IsDeep(head, _top))
         {
+            Head? first = BottomBefore(_top);
             StandAt(_top);
             (Phase, _bottom, _y, Drop) = (SquatPhase.Down, head, head.Y, (head.Y - _standing) / _size);
+            if (first is { } bottom) CountOne(bottom);
         }
         _low = _top = head;
+    }
+
+    private bool IsDeep(Head low, Head standing) =>
+        (low.Y - standing.Y) / standing.Height is var drop && drop > DownAt && low.Width > (1 - FartherPerDrop * drop) * standing.Width;
+
+    /// <summary>
+    /// The lowest point of a squat that is just over, looking back from where the person stands now. Null when there was none.
+    /// Someone who gets up from a chair comes up just as far, but didn't come down before, or has stayed there. And someone who was
+    /// at the computer to tilt the screen comes up in another place, closer to the camera, and steps back from there.
+    /// </summary>
+    private Head? BottomBefore(Head standing)
+    {
+        var way = _trail.Where(h => h.Seconds <= standing.Seconds).Reverse().ToArray();
+        int low = 0, high = 0;
+        while (high < way.Length && way[low].Y - way[high].Y < standing.Height)
+        {
+            if (standing.Y - way[high].Y > SameHeight * standing.Height || IsCutOff(way[high].Y, way[high].Height)) return null;
+            if (way[high].Y > way[low].Y) low = high;
+            high++;
+        }
+        if (high == way.Length || !IsDeep(way[low], standing)) return null;
+        var bottom = way.Take(high).Where(h => way[low].Y - h.Y < SameHeight * standing.Height).ToArray();
+        return bottom[0].Seconds - bottom[^1].Seconds < StaysDown ? way[low] : null;
     }
 
     private void StandAt(Head head)

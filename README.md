@@ -80,8 +80,8 @@ The app lives next to the clock. Its icon is a small window, and the blind in it
 | Something that breaks should never wait for | Right-click the icon while the break is waiting, **Never wait for this again** |
 
 For the camera to see you, stand 1.5 to 2 metres away with your face towards the screen. One metre is enough too, if the screen is
-tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and starts counting
-when your squat fits the picture.
+tilted just right. The app tells you when to step back, which way to tilt the screen or to turn on a light, and when your squat fits
+the picture. There is no need to wait for that: a squat you begin right after stepping back counts too.
 
 You can set the time between breaks (25, 45, 60 or 90 minutes), the number of squats (5, 10, 15 or 20) and the theme. At the top of the
 settings you see your last four weeks: a column for every day and a light for every ten squats. Point at a day, with the mouse or with
@@ -103,7 +103,8 @@ during the last 20 breaks, as numbers. Such a file shows exactly what the counte
 - **Counting:** [`SquatCounter`](src/GimmeTen/Core/SquatCounter.cs) measures in face heights, so the same numbers work near and far. You stand
   still, it remembers where your head is; the head goes down by more than 1.4 face heights and comes back up: that's one. A head also gets
   lower in the picture when you step back or lean towards the screen. But then the face shrinks or grows more than it does in a squat, so
-  that doesn't count. [Tests](tests/GimmeTen.Tests/WalkTests.cs) let a thousand invented people at a time walk around in front of a
+  that doesn't count. If you begin without standing still first, it looks back over the last seconds as soon as it knows where you stand,
+  so nothing is lost. [Tests](tests/GimmeTen.Tests/WalkTests.cs) let a thousand invented people at a time walk around in front of a
   camera, once on a desk and once on top of a monitor.
 - **More than one face:** the [picker](src/GimmeTen/Core/FacePicker.cs) follows all of them and counts for the one who does the squats, not for
   someone on the sofa or a portrait on the wall.

@@ -45,6 +45,21 @@ public class BreakSessionTests
         Assert.Equal([BreakHint.StandUp, BreakHint.TiltDown, BreakHint.None, BreakHint.LastOne, BreakHint.None], stage.Hints);
     }
 
+    // Steps back from the computer and begins on the way, so the first one is over before it is clear where they stand.
+    [Fact]
+    public void Somebody_who_does_not_wait_loses_nothing_and_is_not_told_to_stand_still_afterwards()
+    {
+        static double Near(double t) => 1 - Ease((t - 0.2) / 1.7);
+        var squats = Squats(seconds: 2.2, start: 1.3, count: 3);
+        var stage = new Stage(3).Watch(new Person { Face = 90 }.Moves(10, t => 2.6 * Near(t) + squats(t), t => 1 + 1.9 * Near(t)));
+
+        Assert.Equal([1, 2, 3], stage.Counts);
+        Assert.Equal([BreakOutcome.Completed], stage.Outcomes);
+        Assert.InRange(stage.Now, 7.9, 10.1);
+        Assert.Contains(BreakHint.StandStill, stage.Hints[..stage.HintsBeforeFirst]);
+        Assert.DoesNotContain(BreakHint.StandStill, stage.Hints[stage.HintsBeforeFirst..]);
+    }
+
     [Fact]
     public void Coming_back_to_a_place_that_has_worked_needs_no_advice()
     {
