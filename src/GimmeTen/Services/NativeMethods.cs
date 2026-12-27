@@ -72,6 +72,7 @@ internal static class NativeMethods
         if (GetForegroundWindow() == hWnd) return true;
         if (!SetForegroundWindow(hWnd) || GetForegroundWindow() != hWnd)
         {
+            Touch.IsOurs(LastInput, Uptime);
             SendInput(1, [new INPUT()], Marshal.SizeOf<INPUT>());
             SetForegroundWindow(hWnd);
         }
@@ -86,15 +87,20 @@ internal static class NativeMethods
 
     [StructLayout(LayoutKind.Sequential)] private struct LASTINPUTINFO { public uint Size, Time; }
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
-    /// <summary>Since the last touch of the mouse or the keyboard.</summary>
-    public static TimeSpan Idle
+    /// <summary>On the clock of <see cref="Uptime"/>. Also the one that this app made itself.</summary>
+    private static TimeSpan LastInput
     {
         get
         {
             var info = new LASTINPUTINFO { Size = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
-            return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)GetTickCount64() - info.Time)) : TimeSpan.Zero;
+            if (!GetLastInputInfo(ref info)) return Uptime;
+            ulong now = GetTickCount64();
+            return TimeSpan.FromMilliseconds(now - unchecked((uint)now - info.Time));
         }
     }
+    private static readonly LastTouch Touch = new();
+    /// <summary>Since somebody touched the mouse or the keyboard.</summary>
+    public static TimeSpan Idle => Uptime - Touch.Of(LastInput);
 
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     /// <summary>What Windows itself uses to hold back notifications: 2 = something fills the screen, 3 = a game, 4 = a presentation.</summary>
