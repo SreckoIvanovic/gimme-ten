@@ -161,9 +161,9 @@ They also draw every state of a break on screens from 800x600 to 4K, all themes,
 set `GIMMETEN_PICTURES` to a folder first. A few of them run whole breaks in the app itself, on a desktop that Windows doesn't show, so
 your screen stays free.
 
-After every push GitHub also tries the finished app on two versions of Windows: a day with its breaks, the ways out of one with real keys and
-clicks, installing, updating and removing it, the package for the Microsoft Store, and a screen that gets another size, scaling or other
-colours in the middle of a break. Most of the [scripts](tools) for that take over the whole computer, so they refuse to run anywhere else.
+After every push GitHub also tries the finished app on two versions of Windows: a day with its breaks, an empty room and a dark screen, the
+ways out of a break with real keys and clicks, installing, updating and removing it, the package for the Microsoft Store, and a screen that
+gets another size, scaling or other colours in the middle of a break. Most of the [scripts](tools) for that take over the whole computer, so they refuse to run anywhere else.
 
 ## Still missing
 
