@@ -25,18 +25,18 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
     /// <summary>After a call or a film, before the card may come.</summary>
     public static readonly TimeSpan AfterBusy = TimeSpan.FromMinutes(1);
     /// <summary>
-    /// Nobody has touched anything for this long: maybe nobody is there. The cover and the camera wait for the next touch,
-    /// and if it doesn't come it was a natural break.
+    /// Nobody has touched anything for this long: maybe nobody is there. The card and the camera wait for the next touch, and if
+    /// it doesn't come it was a natural break. Whoever is reading touches something soon, and then also looks at the card.
     /// </summary>
-    public static readonly TimeSpan MaybeAway = TimeSpan.FromMinutes(2);
-    /// <summary>Longer than that nobody watches without touching anything. The video just goes on.</summary>
+    public static readonly TimeSpan MaybeAway = TimeSpan.FromSeconds(30);
+    /// <summary>Longer than that nobody watches or listens without touching anything. The film just goes on.</summary>
     public static readonly TimeSpan LongestVideo = TimeSpan.FromHours(3);
     /// <summary>A gap this long between two looks means that the computer was asleep.</summary>
     private static readonly TimeSpan Slept = TimeSpan.FromMinutes(1);
 
     private TimeSpan _interval = interval;
     private TimeSpan _left = interval;      // time at the computer until the break
-    private TimeSpan? _last, _lastBusy, _lastWatched, _pausedUntil;
+    private TimeSpan? _last, _lastBusy, _lastSat, _pausedUntil;
     private TimeSpan _away;                 // locked or asleep, without a stop
     private TimeSpan _cardEnds, _afterBusy;
     private bool _postponed, _busy;
@@ -76,14 +76,12 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
 
         if (_busy && !a.Busy) _lastBusy = a.Now;
         _busy = a.Busy;
-        if (a.Watching && a.Idle < LongestVideo) _lastWatched = a.Now;
+        // Nobody touches anything during a film, a lecture or while listening in a call, but they are still sitting there.
+        if ((a.Busy || a.Watching) && a.Idle < LongestVideo) _lastSat = a.Now;
 
         bool asleep = passed > Slept;
         _away = a.Locked || asleep ? _away + passed : TimeSpan.Zero;
-        // Nobody touches anything during a film or while listening in a call, but they are still sitting there.
-        var idle = a.Busy ? TimeSpan.Zero : _lastBusy is { } busy ? Min(a.Idle, a.Now - busy) : a.Idle;
-        // The same with a video in a window. But that one may also be playing in an empty room, so the break waits for a touch.
-        var gone = _lastWatched is { } watched ? Min(idle, a.Now - watched) : idle;
+        var gone = _lastSat is { } sat ? Min(a.Idle, a.Now - sat) : a.Idle;
         IsAway = _away >= NaturalBreak || gone >= NaturalBreak;
         if (IsAway)
         {
@@ -109,7 +107,8 @@ public sealed class BreakScheduler(TimeSpan interval, bool allowPostpone)
         if (_left > CardTime) { State = SchedulerState.Counting; return SchedulerAction.None; }
 
         _left = CardTime;
-        bool held = a.Locked || a.Busy || idle >= MaybeAway; // nobody knows for how long
+        // It may also have been playing in an empty room. Only a touch says that somebody is there.
+        bool held = a.Locked || a.Busy || a.Idle >= MaybeAway; // nobody knows for how long
         _afterBusy = !held && _lastBusy is { } ended ? Max(ended + AfterBusy - a.Now, TimeSpan.Zero) : TimeSpan.Zero;
         if (held || _afterBusy > TimeSpan.Zero) { State = SchedulerState.Waiting; return SchedulerAction.None; }
         State = SchedulerState.Card;

@@ -94,7 +94,7 @@ public class BreakSchedulerTests
     [Fact]
     public void The_screen_is_not_covered_while_maybe_nobody_is_there()
     {
-        var desk = new Desk().Work(42).Away(4);
+        var desk = new Desk().Work(44).Away(2);
         Assert.Empty(desk.Log);
         Assert.Equal(SchedulerState.Waiting, desk.Scheduler.State);
 
@@ -206,20 +206,52 @@ public class BreakSchedulerTests
     }
 
     [Fact]
-    public void A_film_is_sitting_too_even_if_nothing_is_touched()
+    public void A_film_is_sitting_too_but_the_break_waits_for_a_touch()
     {
-        var desk = new Desk().Work(5).Away(110, busy: true).Away(1.1);
+        var desk = new Desk().Work(5).Away(110, busy: true).Away(3);
+        Assert.Empty(desk.Log); // it may have come to its end in an empty room
+        Assert.Equal(SchedulerState.Waiting, desk.Scheduler.State);
 
-        Assert.Equal(SchedulerAction.ShowCard, desk.Last);
+        desk.Work(1);
+
+        At(118, SchedulerAction.ShowCard, desk.Log[0]);
+        At(118.5, SchedulerAction.StartBreak, desk.Log[1]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.3)]
+    public void Leaving_after_the_film_is_a_break(double minutesUntilTheDoor)
+    {
+        var desk = new Desk().Work(5).Away(110, busy: true).Work(minutesUntilTheDoor).Away(20);
+
+        Assert.Empty(desk.Log);
+        Assert.True(desk.Scheduler.IsAway);
+        Assert.Equal(45, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
     }
 
     [Fact]
-    public void Leaving_after_the_film_is_a_break()
+    public void Nobody_watches_a_film_all_night_without_touching_anything()
     {
-        var desk = new Desk().Work(44).Away(20, busy: true).Work(0.5).Away(0.4).Lock(6);
+        var desk = new Desk().Work(44).Away(8 * 60, busy: true);
+        Assert.True(desk.Scheduler.IsAway);
 
-        Assert.DoesNotContain(desk.Log, l => l.Action == SchedulerAction.StartBreak);
-        Assert.Equal(45, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+        desk.Work(5);
+
+        Assert.Empty(desk.Log);
+        Assert.Equal(40, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
+    }
+
+    [Fact]
+    public void The_screen_that_goes_dark_after_a_film_stays_dark()
+    {
+        var desk = new Desk().Work(44).Away(60, busy: true).Lock(4);
+        Assert.Empty(desk.Log);
+
+        desk.Lock(2).Work(5);
+
+        Assert.Empty(desk.Log);
+        Assert.Equal(40, desk.Scheduler.Left.TotalMinutes, tolerance: 0.05);
     }
 
     // ---- a video in a window -------------------------------------------------------------------------------------
