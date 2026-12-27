@@ -519,6 +519,64 @@ public class BreakSessionTests
         Assert.Equal([BreakOutcome.OnHonor], stage.Outcomes);
     }
 
+    // ---- nobody is there -----------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_camera_does_not_look_at_an_empty_room_for_long()
+    {
+        var stage = new Stage { Touched = -40 }.Nobody(BreakSession.NobodySeconds - 1);
+        Assert.Empty(stage.Outcomes);
+
+        stage.Nobody(2);
+
+        Assert.Equal([BreakOutcome.TimedOut], stage.Outcomes);
+        Assert.False(stage.Session.NeedsCamera);
+    }
+
+    [Fact]
+    public void Somebody_the_camera_cannot_see_only_has_to_touch_something()
+    {
+        var stage = new Stage { Touched = -40 }.Nobody(60);
+        stage.Touched = stage.Now; // turned the screen a little, moved the mouse
+        stage.Nobody(BreakSession.NobodySeconds - 1);
+        Assert.Empty(stage.Outcomes);
+
+        stage.Nobody(2);
+
+        Assert.Equal([BreakOutcome.TimedOut], stage.Outcomes);
+    }
+
+    [Fact]
+    public void Somebody_the_camera_sees_does_not_have_to_touch_anything()
+    {
+        var stage = new Stage { Touched = -40 }.Watch(new Person { Face = 80 }.Moves(200, _ => 0));
+
+        Assert.Empty(stage.Outcomes);
+    }
+
+    [Fact]
+    public void Who_is_called_away_half_way_does_not_leave_the_camera_on()
+    {
+        var stage = new Stage { Touched = -40 }.Watch(new Person { Face = 80 }.Moves(15, Squats(start: 2, count: 4)));
+        Assert.Equal(4, stage.Session.Count);
+
+        stage.Nobody(BreakSession.NobodySeconds + 1);
+
+        Assert.Equal([BreakOutcome.TimedOut], stage.Outcomes);
+        Assert.Equal(4, stage.Session.Count);
+    }
+
+    [Fact]
+    public void Twenty_squats_without_a_camera_take_longer_than_that_and_nothing_is_touched()
+    {
+        var stage = new Stage(20) { Touched = -40 };
+        stage.Session.CameraFailed(CameraProblem.Missing);
+
+        stage.Wait(20 * BreakSession.CountdownSecondsPerSquat + 1);
+
+        Assert.Equal([BreakOutcome.OnHonor], stage.Outcomes);
+    }
+
     [Fact]
     public void Never_longer_than_five_minutes()
     {

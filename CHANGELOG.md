@@ -8,6 +8,8 @@ The first version.
 - Announces each break 30 seconds ahead. Once per break you can put it off for five minutes.
 - Waits during calls, films, games and presentations, and says for which program. It can be told never to wait for one of them again.
 - Starts over when you were away for five minutes. Watching a video without touching anything is not being away.
+- Waits for a touch before every break, so that none begins in an empty room or on a dark screen. If you got up just then, the camera goes
+  off after a minute and a half.
 - Pauses a video while the screen is covered, and lets it go on afterwards.
 - Guides you into the picture: when to step back, which way to tilt the screen, when to turn on a light. It also notices when the camera
   is covered.

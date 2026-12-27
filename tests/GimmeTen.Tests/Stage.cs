@@ -17,6 +17,8 @@ internal sealed class Stage
     public HeadSample Last = new(0, null, Width, Height);
     /// <summary>How bright the pictures are, if the camera says so.</summary>
     public double? Light;
+    /// <summary>When somebody touched the mouse or the keyboard last. Without it, somebody does all the time.</summary>
+    public double? Touched;
 
     public Stage(int squats = 10)
     {
@@ -51,7 +53,7 @@ internal sealed class Stage
     private void Step()
     {
         Now += 1 / 30.0;
-        Session.Tick(Now);
+        Session.Tick(Now, Now - (Touched ?? Now));
         if (Hints.LastOrDefault((BreakHint)(-1)) != Session.Hint) Hints.Add(Session.Hint);
     }
 }

@@ -116,7 +116,7 @@ internal sealed class BreakController
         catch (Exception ex) { Log.Write("Priority: " + ex.Message); }
     }
 
-    /// <summary>The computer is being locked, put to sleep or shut down.</summary>
+    /// <summary>The computer is being locked, put to sleep or shut down, or its screen went dark.</summary>
     public void Interrupt()
     {
         _session.Interrupt();
@@ -227,7 +227,7 @@ internal sealed class BreakController
         if (_plan.Fail && now > Pretends) throw new InvalidOperationException("pretending that something is wrong");
 
         if (_skip.Update(NativeMethods.EscIsDown || _view.SkipIsHeld, dt)) _session.Skip();
-        _session.Tick(now);
+        _session.Tick(now, NativeMethods.Idle.TotalSeconds);
         if (!_session.NeedsCamera) ReleaseCamera(); // also when the rest of the squats is on their honor
         if (_session.Hint != _hint) Note($"{_hint = _session.Hint}"); // where people get stuck
         _view.Refresh(_skip.Progress, dt);

@@ -24,9 +24,9 @@ public enum BreakOutcome
     OnHonor,
     /// <summary>Esc.</summary>
     Skipped,
-    /// <summary>It took five minutes, nobody is there.</summary>
+    /// <summary>Nobody is there, or it took five minutes.</summary>
     TimedOut,
-    /// <summary>The computer was locked or put to sleep, or the app is closing.</summary>
+    /// <summary>The computer was locked or put to sleep, its screen went dark, or the app is closing.</summary>
     Interrupted,
 }
 
@@ -40,6 +40,11 @@ public enum BreakHint { None, StandUp, Dark, NoFace, StepBack, TiltUp, TiltDown,
 public sealed class BreakSession
 {
     public const double MaxSeconds = 300;
+    /// <summary>
+    /// Nobody seen and nothing touched for this long: they left before the cover came down. The camera doesn't go on looking at
+    /// an empty room. Whoever is there and can't be seen has long been told why, and has a button to press.
+    /// </summary>
+    public const double NobodySeconds = 90;
     /// <summary>A minute for ten squats: each time three seconds standing and three for the squat.</summary>
     public const double CountdownSecondsPerSquat = 6;
     private const double PaceStands = 3, PaceIsUpAgain = 5.4;
@@ -115,7 +120,8 @@ public sealed class BreakSession
     public event Action<BreakOutcome>? Finished;
 
     /// <param name="now">Seconds since the break started.</param>
-    public void Tick(double now)
+    /// <param name="untouched">Seconds since somebody touched the mouse or the keyboard.</param>
+    public void Tick(double now, double untouched = 0)
     {
         // While the computer was too busy for this app, nobody could see or do anything. That's not the fault of the camera.
         _now += Math.Min(now - _real, LongestFrame);
@@ -135,6 +141,7 @@ public sealed class BreakSession
         if (_now - _lastFrame > SilentCamera) { CameraFailed(CameraProblem.Failed); return; }
 
         double lost = _now - _lastFace;
+        if (Math.Min(lost, untouched) >= NobodySeconds) { End(BreakOutcome.TimedOut); return; }
         OffersCountdown = Phase != BreakPhase.Starting && (lost > OfferAfterLost || _now - _progress > OfferAfterNothing);
         if (lost > 1.5) InPlace = false;
         ChooseHint(lost);

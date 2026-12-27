@@ -32,8 +32,10 @@ comes down like a blind, you do ten squats, and it goes back up.
 - **Never out of the blue.** A small card announces every break 30 seconds ahead, with "Start now" and "In 5 minutes" (once per break).
 - **Waits while you're busy.** During calls, films, games and presentations it holds the break back until a minute after you're done.
   The menu says which program it is waiting for. Some never let go of the microphone, so you can tell it not to wait for one again.
-- **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked, is a break already. Watching a
-  lecture without touching anything is not: the break then comes with your next touch.
+- **Knows when you were away.** Five minutes without mouse and keyboard, or with the screen locked or off, is a break already. Watching
+  a film or a lecture without touching anything is not: the break then comes with your next touch.
+- **Leaves an empty room alone.** Before every break it waits until you touch the mouse or the keyboard. If you got up just then, the
+  camera goes off after a minute and a half. It never wakes a screen that is off.
 - **Pauses what you watch.** If a video is playing when the cover comes down, it waits and goes on after the break. Music just goes on.
 - **Always a way out.** Hold `Esc` for three seconds, in any situation. Nothing is locked: Alt+Tab and the Task Manager keep working.
 - **Works without a camera too.** If there is none, or another app is using it, you do the squats on your honor. The
