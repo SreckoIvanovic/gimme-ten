@@ -5,18 +5,20 @@ namespace GimmeTen.Services;
 /// <summary>Whether someone is at the computer.</summary>
 internal sealed class ActivityMonitor : IDisposable
 {
+    private readonly ScreenPower _screen = new();
     private volatile bool _locked;
 
     public ActivityMonitor()
     {
         SystemEvents.SessionSwitch += OnSession;
         SystemEvents.PowerModeChanged += OnPower;
+        _screen.TurnedOff += () => Left?.Invoke();
     }
 
-    /// <summary>The screen is being locked or the computer is going to sleep.</summary>
+    /// <summary>The screen is being locked or went dark, or the computer is going to sleep.</summary>
     public event Action? Left;
 
-    public Activity Look(bool busy, bool watching) => new(NativeMethods.Uptime, NativeMethods.Idle, _locked, busy, watching);
+    public Activity Look(bool busy, bool watching) => new(NativeMethods.Uptime, NativeMethods.Idle, _locked || _screen.IsOff, busy, watching);
 
     private void OnSession(object sender, SessionSwitchEventArgs e)
     {
@@ -41,5 +43,6 @@ internal sealed class ActivityMonitor : IDisposable
     {
         SystemEvents.SessionSwitch -= OnSession;
         SystemEvents.PowerModeChanged -= OnPower;
+        _screen.Dispose();
     }
 }

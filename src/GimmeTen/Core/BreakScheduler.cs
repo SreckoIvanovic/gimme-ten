@@ -3,6 +3,7 @@ namespace GimmeTen;
 /// <summary>What the computer is being used for right now, looked at once a second.</summary>
 /// <param name="Now">Time that also runs while the computer sleeps.</param>
 /// <param name="Idle">Since the last touch of the mouse or the keyboard.</param>
+/// <param name="Locked">Or the screen is off. Either way there is nothing to see on it, and nobody works.</param>
 /// <param name="Busy">A call, or something that fills the screen.</param>
 /// <param name="Watching">A video is playing somewhere.</param>
 public readonly record struct Activity(TimeSpan Now, TimeSpan Idle, bool Locked, bool Busy, bool Watching = false);
