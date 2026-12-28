@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The package for the Microsoft Store. Build-Msix.ps1 fills in the version from GimmeTen.csproj.
-  Identity: Partner Center gives the name once it is reserved (Product management > Product identity). Until then it is a placeholder.
+  Identity: as in Partner Center (Product management > Product identity). The name is reserved there, so none of it may change.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
