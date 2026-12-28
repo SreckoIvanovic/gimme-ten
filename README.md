@@ -19,10 +19,6 @@
 
 ---
 
-> **Early version (0.1).** Everything below is built, and it went into daily use on December 25, 2026, so far by one person on one
-> laptop. See [what is still missing](#still-missing) before you count on it. There is nothing to download yet, but one command
-> [builds and installs it](#build-from-source).
-
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
 comes down like a blind, you do ten squats, and it goes back up.
 
@@ -165,17 +161,20 @@ After every push GitHub also tries the finished app on two versions of Windows: 
 ways out of a break with real keys and clicks, installing, updating and removing it, the package for the Microsoft Store, and a screen that
 gets another size, scaling or other colours in the middle of a break. Most of the [scripts](tools) for that take over the whole computer, so they refuse to run anywhere else.
 
-## Still missing
+## Known limits
 
-- **More people and more rooms.** Counting was tried by one person: ten out of ten from 1, 1.5 and 2 metres at night with the lights on, and
-  three out of three by day.
-- **Dark rooms.** The second look for a smeared head was tuned with a photo in made-up light, not yet with a camera in a dark room.
-- **The themes from two metres.** Real squats in front of the camera were only done with Shutter. The other eleven were measured, and
-  tried with recorded squats.
-- **Several screens.** The cover is made for them, also with different scaling. So far it was only tried on one that was cut in two.
+- **One person, one camera.** So far the counting was only tried by one person on one laptop: ten out of ten from 1, 1.5 and 2 metres at
+  night with the lights on, and three out of three by day. If it counts wrong for you, please open an
+  [issue](https://github.com/SreckoIvanovic/gimme-ten/issues).
+- **Dark rooms.** A head that moves fast in little light is only a smear. The app looks a second time and asks you to turn on a light, but a
+  squat can still get lost. That second look was tuned with a photo in made-up light.
 - **Very small rooms.** At one metre the screen has to be tilted just right, and a deep squat can still leave the picture.
+- **Deep bows.** Bending far down towards the screen can count as a squat, above all with a camera on top of a monitor.
+- **The themes from two metres.** Real squats in front of the camera were done with Shutter, Lift and Blossom. The other nine were measured,
+  and tried with recorded squats.
+- **Several screens.** The cover is made for them, also with different scaling. So far it was only tried on one that was cut in two.
 
-Planned before 1.0: all of the above, more exercises, more languages, ready-made downloads and the Microsoft Store.
+Planned: more exercises and more languages.
 
 ## Similar apps
 

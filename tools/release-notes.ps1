@@ -19,6 +19,8 @@ $changes
 Download **GimmeTen.exe** below, put it where it can stay, and run it. It is a single file with everything in it, so nothing else has
 to be installed. The app is not code-signed, so Windows may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**.
 
+The app never goes online, so it doesn't look for updates either. To get a new version, quit the app and replace the file.
+
 It was built by GitHub from the code in this repository, not on somebody's computer. To check that, run
 ``gh attestation verify GimmeTen.exe -R SreckoIvanovic/gimme-ten``.
 
