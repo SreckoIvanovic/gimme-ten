@@ -22,6 +22,24 @@
 Reminders to stand up are easy to click away. Gimme Ten uses your camera to see whether you actually stood up: the screen
 comes down like a blind, you do ten squats, and it goes back up.
 
+## Download
+
+**[Download GimmeTen.exe](https://github.com/SreckoIvanovic/gimme-ten/releases/latest)** for Windows 10 (19041+) or Windows 11, x64. It is a
+single file of about 170 MB with everything in it, so nothing else has to be installed. Put it where it can stay, and run it.
+
+The app is not code-signed, so Windows may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**. The file was built
+by GitHub from the code in this repository, and `gh attestation verify GimmeTen.exe -R SreckoIvanovic/gimme-ten` checks that.
+
+Or install it with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add sreckoivanovic https://github.com/SreckoIvanovic/scoop-bucket
+scoop install gimme-ten
+```
+
+The app never goes online, so it doesn't look for updates either. To get a new version, quit the app, then replace the file or run
+`scoop update gimme-ten`. The Microsoft Store will do that by itself: Gimme Ten is on its way there, and to winget.
+
 ## Features
 
 - **Counts for real.** The camera follows your head. Half squats, leaning towards the screen and sitting down don't count.
