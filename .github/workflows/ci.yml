@@ -82,7 +82,7 @@ jobs:
   life:
     name: ${{ matrix.part }}, on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       THEME: ${{ matrix.os == 'windows-2022' && 'Bridges' || 'Shutter' }}
     strategy:

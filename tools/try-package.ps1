@@ -129,6 +129,8 @@ $report = Join-Path $(if ($Pictures) { (New-Item -ItemType Directory -Force $Pic
 & $kit reset | Out-Null
 & $kit test -appxpackagepath $file.FullName -reportoutputpath $report | Select-Object -Last 5
 Assert (Test-Path $report) 'The kit wrote no report.'
+# One optional test always fails: "Blocked executables" finds names like "bash" and "cdB" in GimmeTen.exe. They aren't in the code of the app,
+# so they come from .NET, which is part of that file. The app only starts itself again and opens the settings of Windows.
 $found = ([xml](Get-Content $report -Raw)).REPORT
 foreach ($test in $found.SelectNodes('//TEST')) {
     $result = $test.SelectSingleNode('RESULT').InnerText.Trim()
