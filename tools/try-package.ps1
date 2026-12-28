@@ -122,3 +122,19 @@ Remove-AppxPackage $package.PackageFullName
 Wait-Until { -not (Get-Process GimmeTen -ErrorAction SilentlyContinue) } 10 'It still runs.'
 Wait-Until { -not (Test-Path $data) } 20 'Its files are still there.'
 'Nothing is left.'
+
+'--- what Microsoft checks when it gets the package (Windows App Certification Kit)'
+$kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+$report = Join-Path $(if ($Pictures) { (New-Item -ItemType Directory -Force $Pictures).FullName } else { New-Folder }) 'certification.xml'
+& $kit reset | Out-Null
+& $kit test -appxpackagepath $file.FullName -reportoutputpath $report | Select-Object -Last 5
+Assert (Test-Path $report) 'The kit wrote no report.'
+$found = ([xml](Get-Content $report -Raw)).REPORT
+foreach ($test in $found.SelectNodes('//TEST')) {
+    $result = $test.SelectSingleNode('RESULT').InnerText.Trim()
+    "$result  $($test.NAME)$(if ($test.OPTIONAL -eq 'TRUE') { ' (optional)' })"
+    if ($result -ne 'PASS') { $test.SelectNodes('.//MESSAGE') | Select-Object -First 10 | ForEach-Object { "      $($_.TEXT)" } }
+}
+"All in all: $($found.OVERALL_RESULT)"
+Assert ($found.OVERALL_RESULT -ne 'FAIL') 'Microsoft would not take the package.'
+Get-Process GimmeTen -ErrorAction SilentlyContinue | Stop-Process -Force
