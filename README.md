@@ -194,12 +194,6 @@ gets another size, scaling or other colours in the middle of a break. Most of th
 
 Planned: more exercises and more languages.
 
-## Similar apps
-
-- [GetUpLock](https://github.com/ahkid/GetUpLock) had the same idea for Windows: it locks the screen and counts squats with the camera. Gimme Ten was
-  written independently. It differs in waiting for calls and full-screen apps by itself, and in guiding you into the picture.
-- [Stretchly](https://github.com/hovancik/stretchly) reminds you to take breaks and trusts you to take them.
-
 ## Not medical advice
 
 If something hurts, skip the break.
